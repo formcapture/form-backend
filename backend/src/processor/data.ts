@@ -3,7 +3,7 @@ import { Logger } from 'winston';
 
 import { FormBackendErrorCode } from '../errors/FormBackendErrorCode';
 import { DatabaseError, GenericRequestError, InternalServerError } from '../errors/GenericRequestError';
-import { setupLogger } from '../logger';
+import { setupLogger, toLogString, toPgErrorLogString } from '../logger';
 import { DataItem } from '../types/data';
 import { DbAction } from '../types/dbAction';
 import { FilterType } from '../types/filter';
@@ -34,6 +34,21 @@ class DataProcessor {
     this.#logger = setupLogger({ label: 'dataProcessor' });
   }
 
+  /**
+   * Logs the outcome of a postgrest request on debug level.
+   * @param description What was requested.
+   * @param response The postgrest response.
+   */
+  #logPgResponse(
+    description: string,
+    response: { status?: number; count?: number | null; data?: unknown; error?: unknown } | undefined
+  ) {
+    const rows = Array.isArray(response?.data) ? `, ${response.data.length} rows` : '';
+    const count = typeof response?.count === 'number' ? `, total count ${response.count}` : '';
+    const error = response?.error ? `, error: ${toLogString(response.error)}` : '';
+    this.#logger.debug(`${description}: status ${response?.status}${rows}${count}${error}`);
+  }
+
   replaceEmptyDateFields(data: DataItem, properties: FormConfigProperties): DataItem {
     const itemClone = structuredClone(data);
 
@@ -51,10 +66,15 @@ class DataProcessor {
   async getFormData(formConfig: FormConfigInternal, startRow: number, endRow: number, filter: FilterType) {
     const tableName = formConfig.dataSource.tableName;
     if (!tableName) {
+      this.#logger.debug('No table name configured. Not requesting form data.');
       return;
     }
 
     const selectStatement = this.#createFormSelectStatement(formConfig);
+    const schema = formConfig.dataSource.schema || this.#pgClient.schemaName;
+    this.#logger.debug(`Requesting form data from ${schema}.${tableName}. Select: ${selectStatement}, ` +
+      `range: ${startRow}-${endRow - 1}, order: ${formConfig.dataSource.orderBy} ${formConfig.dataSource.order}, ` +
+      `filter: ${toLogString(filter)}`);
 
     // TODO think about how to work with ranges and join tables, many-to-many etc
 
@@ -68,10 +88,12 @@ class DataProcessor {
     this.#addFilterQuery(query, filter);
 
     const data = await query;
+    this.#logPgResponse(`Form data of ${schema}.${tableName}`, data);
 
     // Check if data is falsy or has an error or a non-2xx status code
     if (!data || data.error || data.status < 200 || data.status >= 300) {
-      this.#logger.error(data?.error);
+      this.#logger.error(`Could not get form data of table ${tableName}. ` +
+        `Status: ${data?.status}. Error: ${toPgErrorLogString(data?.error)}`);
       return;
     }
 
@@ -93,6 +115,7 @@ class DataProcessor {
 
     const tableName = formConfig.dataSource.tableName;
     if (!tableName) {
+      this.#logger.debug('No table name configured. Not requesting item data.');
       return;
     }
 
@@ -103,6 +126,8 @@ class DataProcessor {
     }
 
     const selectStatement = this.#createItemSelectStatement(formConfig);
+    const schema = formConfig.dataSource.schema || this.#pgClient.schemaName;
+    this.#logger.debug(`Requesting item ${idColumn}=${itemId} from ${schema}.${tableName}. Select: ${selectStatement}`);
 
     // @ts-ignore
     const data: PostgrestResponse<DataItem> = await this.#pgClient
@@ -110,9 +135,11 @@ class DataProcessor {
       .from(tableName)
       .select(selectStatement)
       .eq(idColumn, itemId);
+    this.#logPgResponse(`Item ${idColumn}=${itemId} of ${schema}.${tableName}`, data);
 
     if (data.error || data.status !== 200) {
-      this.#logger.error(data.error);
+      this.#logger.error(`Could not get item ${itemId} of table ${tableName}. ` +
+        `Status: ${data.status}. Error: ${toPgErrorLogString(data.error)}`);
       return;
     }
 
@@ -122,27 +149,34 @@ class DataProcessor {
   }
 
   async createItemData(item: DataItem, formConfig: FormConfigInternal | JoinTable, configKey?: string) {
-    this.#logger.debug(`Creating item for configKey ${configKey}`);
+    this.#logger.debug(`Creating item${configKey ? ` for configKey ${configKey}` : ''}`);
 
     let sanitizedData = this.#sanitizeData(item, formConfig);
     const tableName = formConfig.dataSource.tableName;
     let isSuccess = false;
     if (!tableName) {
+      this.#logger.debug('No table name configured. Not creating item.');
       return { success: isSuccess };
     }
 
     const keysAndFiles = this.#fileProcessor.getFilesFromItem(sanitizedData, formConfig);
     sanitizedData = this.#fileProcessor.getItemWithoutFiles(sanitizedData, Object.keys(keysAndFiles));
+    const schema = formConfig.dataSource.schema || this.#pgClient.schemaName;
+    this.#logger.debug(`Inserting into ${schema}.${tableName}: ${toLogString(sanitizedData)}. ` +
+      `File fields written afterwards: ${toLogString(Object.keys(keysAndFiles))}`);
 
     const response = await this.#pgClient
       .schema(formConfig.dataSource.schema || this.#pgClient.schemaName)
       .from(tableName)
       .insert(sanitizedData)
       .select();
+    this.#logPgResponse(`Insert into ${schema}.${tableName}`, response);
 
     if (response.status !== 201) {
       this.#logger.error(
-        `Could not create data for item ${JSON.stringify(item)} of table ${tableName}. ${response?.error?.message}`
+        // the item itself is only logged on debug level (see above), it may contain personal data
+        `Could not create item in table ${tableName}. ` +
+        `Status: ${response?.status}. Error: ${toPgErrorLogString(response?.error)}`
       );
 
       return {
@@ -160,22 +194,25 @@ class DataProcessor {
         formConfig,
         configKey
       });
+      this.#logger.debug(`Updating file paths of created item in ${schema}.${tableName}: ${toLogString(updatedItem)}`);
       const updateResponse = await this.#pgClient
         .schema(formConfig.dataSource.schema || this.#pgClient.schemaName!)
         .from(tableName)
         .update(updatedItem)
         .eq(formConfig.dataSource.idColumn, createdItem[formConfig.dataSource.idColumn]);
+      this.#logPgResponse(`File path update in ${schema}.${tableName}`, updateResponse);
 
       if (updateResponse.status !== 204) {
         this.#logger.error(
-          `Could not update data for item ${JSON.stringify(item)} of table ${tableName}. ` +
-          `${updateResponse?.error?.message}`
+          `Could not update file paths of item ${createdItem[formConfig.dataSource.idColumn]} in table ${tableName}. ` +
+          `Status: ${updateResponse?.status}. Error: ${toPgErrorLogString(updateResponse?.error)}`
         );
         return { success: isSuccess };
       }
     }
 
     const createdItemId = createdItem[formConfig.dataSource.idColumn];
+    this.#logger.debug(`Created item ${createdItemId} in ${schema}.${tableName}`);
 
     isSuccess = true;
     return { success: isSuccess, id: createdItemId };
@@ -187,10 +224,7 @@ class DataProcessor {
     formConfig: FormConfigInternal | JoinTable,
     configKey?: string
   ) {
-    this.#logger.debug(`Updating item ${itemId}`);
-    if (configKey) {
-      this.#logger.debug(`for configKey ${configKey}`);
-    }
+    this.#logger.debug(`Updating item ${itemId}${configKey ? ` for configKey ${configKey}` : ''}`);
     let sanitizedData = this.#sanitizeData(item, formConfig);
     const keysAndFiles = this.#fileProcessor.getFilesFromItem(sanitizedData, formConfig);
     sanitizedData = await this.#fileProcessor.createFiles({
@@ -212,6 +246,7 @@ class DataProcessor {
     const idColumn = formConfig.dataSource.idColumn;
     let isSuccess = false;
     if (!tableName || !idColumn) {
+      this.#logger.debug('No table name or id column configured. Not deleting item.');
       return { id: itemId, success: isSuccess };
     }
 
@@ -227,9 +262,11 @@ class DataProcessor {
       .from(tableName)
       .delete()
       .eq(idColumn, itemId);
+    this.#logPgResponse(`Delete of ${idColumn}=${itemId} in table ${tableName}`, response);
 
     if (response.status !== 204) {
-      this.#logger.error(`Could not delete data for item ${itemId} of table ${tableName}. ${response?.error?.message}`);
+      this.#logger.error(`Could not delete data for item ${itemId} of table ${tableName}. ` +
+        `Status: ${response?.status}. Error: ${toPgErrorLogString(response?.error)}`);
       return { id: itemId, success: isSuccess };
     }
     isSuccess = true;
@@ -243,6 +280,8 @@ class DataProcessor {
     configKeys?: string[]
   ) {
     let itemId: string;
+    this.#logger.debug(`Handling ${action} for table ${formConfig.dataSource.tableName}` +
+      (configKeys ? ` (configKeys ${configKeys.join('/')})` : ''));
 
     const propsWithToOne = [
       ...FormConfigProcessor.getPropsWithJoinTables(formConfig, Relationship.MANY_TO_ONE),
@@ -277,10 +316,7 @@ class DataProcessor {
           configKeys?.join('/')
         );
         itemId = updatedItem.id;
-        this.#logger.debug(`Updated item ${itemId}`);
-        if (configKeys) {
-          this.#logger.debug(`for configKeys ${configKeys}`);
-        }
+        this.#logger.debug(`Updated item ${itemId}${configKeys ? ` for configKeys ${configKeys.join('/')}` : ''}`);
         break;
       }
       case DbAction.DELETE:
@@ -337,6 +373,7 @@ class DataProcessor {
     }
 
     if (JSON.stringify(items) === JSON.stringify(dbJoinItems)) {
+      this.#logger.debug(`No changes in many-to-many join table data for configKeys ${configKeys.join('/')}. Skipping`);
       return;
     }
 
@@ -391,7 +428,7 @@ class DataProcessor {
       });
     }
 
-    this.#logger.debug(`Received following existing dbJoinItems: ${JSON.stringify(dbJoinItems)}`);
+    this.#logger.debug(`Received following existing dbJoinItems: ${toLogString(dbJoinItems)}`);
 
     if (JSON.stringify(items) === JSON.stringify(dbJoinItems)) {
       this.#logger.debug(`No changes in one-to-many join table data for configKeys ${configKeys.join('/')}. Skipping`);
@@ -441,7 +478,7 @@ class DataProcessor {
   }
 
   async #handleToOneData(item: DataItem, formConfig: FormConfigInternal | JoinTable, configKeys: string[]) {
-    this.#logger.debug(`Handling many-to-one join table data for configKeys ${configKeys.join('/')}`);
+    this.#logger.debug(`Handling to-one join table data for configKeys ${configKeys.join('/')}`);
 
     const configKey = configKeys.at(-1);
     if (!configKey) {
@@ -454,6 +491,7 @@ class DataProcessor {
     const dbJoinItem = (await this.getItemData(itemId, formConfig.dataSource.joinTables[configKey]))?.data[0];
 
     if (JSON.stringify(item) === JSON.stringify(dbJoinItem)) {
+      this.#logger.debug(`No changes in to-one join table data for configKeys ${configKeys.join('/')}. Skipping`);
       return itemId;
     }
 
@@ -463,7 +501,7 @@ class DataProcessor {
     }
 
     const handledItemId = await this.handleData(item, formConfig.dataSource.joinTables[configKey], action, configKeys);
-    this.#logger.debug(`Successfully handled many-to-one join table data for configKeys ${configKeys.join('/')}`);
+    this.#logger.debug(`Successfully handled to-one join table data for configKeys ${configKeys.join('/')}`);
 
     return handledItemId;
   }
@@ -479,33 +517,38 @@ class DataProcessor {
       .from(formConfig.dataSource.tableName)
       .update({ [fkColumn]: null })
       .eq(idColumn, item[idColumn]);
+    this.#logPgResponse(
+      `Unjoin (${fkColumn}=null) of ${idColumn}=${item[idColumn]} in table ${tableName}`, unjoinResponse
+    );
 
     if (unjoinResponse.status !== 204) {
       this.#logger.error(
-        `Could not unjoin data for item ${item[idColumn]} of table ${tableName}. ${unjoinResponse?.error?.message}`
+        `Could not unjoin data for item ${item[idColumn]} of table ${tableName}. ` +
+        `Status: ${unjoinResponse?.status}. Error: ${toPgErrorLogString(unjoinResponse?.error)}`
       );
+      return;
     }
     this.#logger.debug(`Successfully unjoined data for item ${item[idColumn]} of table ${tableName}`);
   }
 
   #wasItemAdded(item: DataItem, unchangedDbItems: DataItem[], formConfig: FormConfigInternal | JoinTable) {
-    this.#logger.debug(`Checking if item ${JSON.stringify(item)} was added`);
+    this.#logger.debug(`Checking if item ${toLogString(item)} was added`);
     const idColumn = formConfig.dataSource.idColumn;
     const wasAdded = !unchangedDbItems.some(unchangedDbItem => {
       return unchangedDbItem[idColumn] === item[idColumn];
     });
-    this.#logger.debug(`Item ${JSON.stringify(item)} was ${wasAdded ? '' : 'not '}added`);
+    this.#logger.debug(`Item ${toLogString(item)} was ${wasAdded ? '' : 'not '}added`);
     return wasAdded;
   }
 
   #wasItemUpdated(item: DataItem, unchangedDbItems: DataItem[], formConfig: FormConfigInternal | JoinTable) {
-    this.#logger.debug(`Checking if item ${JSON.stringify(item)} was updated`);
+    this.#logger.debug(`Checking if item ${toLogString(item)} was updated`);
     const idColumn = formConfig.dataSource.idColumn;
     const wasUpdated = unchangedDbItems.some(
       unchangedDbItem => unchangedDbItem[idColumn] === item[idColumn]
         && JSON.stringify(unchangedDbItem) !== JSON.stringify(item)
     );
-    this.#logger.debug(`Item ${JSON.stringify(item)} was ${wasUpdated ? '' : 'not '}updated`);
+    this.#logger.debug(`Item ${toLogString(item)} was ${wasUpdated ? '' : 'not '}updated`);
     return wasUpdated;
   }
 
@@ -526,11 +569,13 @@ class DataProcessor {
         [formConfig.on.other]: id
       }));
 
-      this.#logger.debug(`Inserting join table data for item ${itemId}`);
+      this.#logger.debug(`Inserting join table data for item ${itemId} into ${formConfig.via.tableName}: ` +
+        toLogString(joinTableData));
       const updateJoinTableResponse = await this.#pgClient
         .schema(formConfig.via.schema || this.#pgClient.schemaName!)
         .from(formConfig.via.tableName)
         .insert(joinTableData);
+      this.#logPgResponse(`Insert into join table ${formConfig.via.tableName}`, updateJoinTableResponse);
 
       if (updateJoinTableResponse.status !== 201) {
         throw new DatabaseError(`Could not create data for join table \
@@ -544,7 +589,9 @@ class DataProcessor {
   }
 
   async #removeFromJoinTable(itemId: string, joins: DataItem[], formConfig: FormConfigInternal | JoinTable) {
-    this.#logger.debug(`Removing join table data for item ${itemId}`);
+    const otherIds = joins.map(j => j[formConfig.dataSource.idColumn]);
+    this.#logger.debug(`Removing join table data for item ${itemId} from ${formConfig.via.tableName}: ` +
+      `${formConfig.on.self}=${itemId} and ${formConfig.on.other} in ${toLogString(otherIds)}`);
 
     // @ts-ignore
     const deleteFromJoinTableResponse = await this.#pgClient
@@ -552,7 +599,8 @@ class DataProcessor {
       .from(formConfig.via.tableName)
       .delete()
       .eq(formConfig.on.self, itemId)
-      .in(formConfig.on.other, joins.map(j => j[formConfig.dataSource.idColumn]));
+      .in(formConfig.on.other, otherIds);
+    this.#logPgResponse(`Delete from join table ${formConfig.via.tableName}`, deleteFromJoinTableResponse);
 
     if (deleteFromJoinTableResponse.status !== 204) {
       throw new DatabaseError(`Could not delete data for join table \
@@ -660,18 +708,22 @@ class DataProcessor {
     const idColumn = formConfig.dataSource.idColumn;
     let isSuccess = false;
     if (!tableName || !idColumn) {
+      this.#logger.debug('No table name or id column configured. Not updating item.');
       return isSuccess;
     }
 
+    this.#logger.debug(`Updating ${idColumn}=${itemId} in table ${tableName}: ${toLogString(item)}`);
     // @ts-ignore
     const response = await this.#pgClient
       .schema(formConfig.dataSource.schema || this.#pgClient.schemaName!)
       .from(tableName)
       .update(item)
       .eq(idColumn, itemId);
+    this.#logPgResponse(`Update of ${idColumn}=${itemId} in table ${tableName}`, response);
 
     if (response.status !== 204) {
-      this.#logger.error(`Could not update data for item ${itemId} of table ${tableName}. ${response?.error?.message}`);
+      this.#logger.error(`Could not update data for item ${itemId} of table ${tableName}. ` +
+        `Status: ${response?.status}. Error: ${toPgErrorLogString(response?.error)}`);
       return isSuccess;
     }
     isSuccess = true;

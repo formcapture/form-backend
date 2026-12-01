@@ -1,3 +1,4 @@
 export default {
-  verify: jest.fn()
+  verify: jest.fn(),
+  decode: jest.fn()
 };

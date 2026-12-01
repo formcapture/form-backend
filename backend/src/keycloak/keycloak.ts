@@ -1,6 +1,6 @@
 import jwt, { JwtPayload, VerifyOptions } from 'jsonwebtoken';
 
-import { setupLogger } from '../logger';
+import { getErrorCause, setupLogger, toLogString, truncate } from '../logger';
 import { Opts } from '../types/opts';
 
 const getRealmUrl = (baseUrl: string, realm: string) => {
@@ -53,18 +53,29 @@ export const decodeToken = (token: string|undefined, opts: Opts) => {
       logger.debug('Failed to decode token. Token invalid.');
       return;
     }
+    logger.debug('Token verified successfully');
     return decodedToken as JwtPayload;
   } catch (err) {
-    logger.debug('Failed to decode token. Token invalid.', err);
+    logger.debug(`Failed to decode token. Token invalid: ${err instanceof Error ? err.message : err}`);
+    if (logger.isDebugEnabled()) {
+      // unverified claims, only for comparing them with the expected values
+      const claims = jwt.decode(token) as JwtPayload | null;
+      logger.debug(`Expected issuer: ${issuerUrl}, algorithm: RS256. Unverified token claims: ` +
+        toLogString({ iss: claims?.iss, azp: claims?.azp, aud: claims?.aud, exp: claims?.exp }) +
+        (claims?.exp ? ` (expires ${new Date(claims.exp * 1000).toISOString()})` : ''));
+    }
   }
 };
 
 export const getTokenFromHeader = (authorization: string|undefined) => {
+  const logger = setupLogger({ label: 'keycloak' });
   if (!authorization) {
+    logger.debug('No authorization header present. Handling request as anonymous user.');
     return;
   }
   const [scheme, token] = authorization.split(' ');
   if (!scheme || scheme.toLowerCase() !== 'bearer') {
+    logger.debug(`Authorization header has unsupported scheme "${scheme}". Handling request as anonymous user.`);
     return;
   }
   return token;
@@ -94,8 +105,11 @@ export const getPostgrestJwt = async (opts: Opts) => {
   const cacheKey = `${url}|${opts.POSTGREST_JWT_CLIENT_ID}`;
   const cached = postgrestJwtCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
+    logger.debug(`Using cached postgrest jwt for client ${opts.POSTGREST_JWT_CLIENT_ID}`);
     return cached.token;
   }
+
+  logger.debug(`Requesting postgrest jwt for client ${opts.POSTGREST_JWT_CLIENT_ID} from ${url}`);
 
   const payload = {
     // eslint-disable-next-line camelcase
@@ -105,23 +119,38 @@ export const getPostgrestJwt = async (opts: Opts) => {
     // eslint-disable-next-line camelcase
     grant_type: 'client_credentials'
   };
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
-    body: new URLSearchParams(payload).toString()
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams(payload).toString()
+    });
+  } catch (err) {
+    // fetch only states "fetch failed", the actual reason (e.g. ECONNREFUSED, ENOTFOUND) is the cause
+    logger.error(`Could not reach keycloak at ${url}. Cause: ${getErrorCause(err)}`);
+    throw err;
+  }
   if (!response.ok) {
-    logger.error('Failed to get postgrest jwt');
+    // keycloak responds with error and error_description, e.g. for invalid client credentials
+    const body = await response.text().catch(() => '');
+    logger.error(`Failed to get postgrest jwt from ${url}. Status: ${response.status}. Response: ${truncate(body)}`);
     return;
   }
   const data = await response.json();
 
-  if (opts.LOG_LEVEL === 'verbose') {
-    logger.verbose('Got postgrest jwt');
-    const jwtPayload = decodeToken(data.access_token, opts);
-    logger.verbose(`Granted resources: ${JSON.stringify(jwtPayload?.resource_access ?? {})}`);
+  if (logger.isDebugEnabled()) {
+    // decoded without verification, only for logging
+    const jwtPayload = jwt.decode(data.access_token) as JwtPayload | null;
+    logger.debug(`Got postgrest jwt (expires in ${data.expires_in}s). Claims: ` + toLogString({
+      iss: jwtPayload?.iss,
+      azp: jwtPayload?.azp,
+      role: jwtPayload?.role,
+      // eslint-disable-next-line camelcase
+      resource_access: jwtPayload?.resource_access
+    }));
   }
 
   if (data.access_token && typeof data.expires_in === 'number') {

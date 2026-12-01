@@ -4,7 +4,7 @@ import mime from 'mime-types';
 import { Logger } from 'winston';
 
 import { InternalServerError } from '../errors/GenericRequestError';
-import { setupLogger } from '../logger';
+import { setupLogger, toLogString } from '../logger';
 import { DataItem } from '../types/data';
 import { FormConfigInternal } from '../types/formConfigInternal';
 import { JoinTable } from '../types/joinTable';
@@ -28,19 +28,24 @@ export class FileProcessor {
   }
 
   validateFileFields(item: DataItem, formConfig: FormConfigInternal | JoinTable) {
-    this.#logger.debug('Validating file fields');
     const fileKeys = this.#getFileKeysFromItem(item, formConfig);
+    this.#logger.debug(`Validating file fields ${toLogString(fileKeys)}`);
     const allFilesValid = fileKeys.every(key => {
       if (this.#isBase64String(item[key])) {
         return this.#isValidMimeType(key, item[key], formConfig)
           && this.#isWithinSizeLimit(key, item[key], formConfig);
       }
-      return this.#isFilePathString(item[key], formConfig, key, item)
+      const isValid = this.#isFilePathString(item[key], formConfig, key, item)
         || item[key] === null
         || item[key] === undefined
         || item[key] === '';
+      if (!isValid) {
+        this.#logger.debug(`File field ${key} is invalid: ${toLogString(item[key])} is neither a base64 file ` +
+          `nor the path of the existing file (${this.#formId}/…/${key}_${item[formConfig.dataSource.idColumn]}.*)`);
+      }
+      return isValid;
     });
-    this.#logger.debug('Files are valid:', allFilesValid);
+    this.#logger.debug(`Files are valid: ${allFilesValid}`);
     return allFilesValid;
   }
 
@@ -63,6 +68,8 @@ export class FileProcessor {
     if (itemId !== null && itemId !== undefined) {
       itemClone[formConfig.dataSource.idColumn] = itemId;
     }
+    this.#logger.debug(`Creating files for keys ${toLogString(Object.keys(keysAndFiles))} ` +
+      `of item ${itemClone[formConfig.dataSource.idColumn]}` + (configKey ? ` (configKey ${configKey})` : ''));
     for (const key in keysAndFiles) {
       if (key in keysAndFiles) {
         await this.#removeOldFiles(itemClone[formConfig.dataSource.idColumn], key, configKey);
@@ -82,6 +89,8 @@ export class FileProcessor {
     if (!keysWithFiles) {
       keysWithFiles = this.#getFileKeysFromConfig(formConfig);
     }
+    this.#logger.debug(`Deleting files for keys ${toLogString(keysWithFiles)} of item ${itemId}` +
+      (configKey ? ` (configKey ${configKey})` : ''));
     for (const key of keysWithFiles) {
       await this.#removeOldFiles(itemId, key, configKey);
     }
@@ -127,8 +136,11 @@ export class FileProcessor {
         encoding: 'utf-8',
         recursive: true
       });
-      return files.includes(fileIdentifier);
-    } catch {
+      const exists = files.includes(fileIdentifier);
+      this.#logger.debug(`File ${fileIdentifier} ${exists ? 'exists' : 'does not exist'} in ${targetDir}`);
+      return exists;
+    } catch (err) {
+      this.#logger.debug(`Cannot read upload directory of form ${this.#formId}:`, err);
       return false;
     }
   }
@@ -167,15 +179,20 @@ export class FileProcessor {
     if (!allowedMimeTypes) {
       return true;
     }
-    if (Array.isArray(allowedMimeTypes)) {
-      return allowedMimeTypes.includes(mimeType);
+    const isValid = Array.isArray(allowedMimeTypes)
+      ? allowedMimeTypes.includes(mimeType)
+      : allowedMimeTypes === mimeType;
+    if (!isValid) {
+      this.#logger.debug(`File field ${key} is invalid: mime type ${mimeType} is not allowed. ` +
+        `Allowed: ${toLogString(allowedMimeTypes)}`);
     }
-    return allowedMimeTypes === mimeType;
+    return isValid;
   }
 
   #isWithinSizeLimit(key: string, base64String: string, formConfig: FormConfigInternal | JoinTable) {
     const base64File = base64String.split(';base64,').pop();
     if (!base64File) {
+      this.#logger.debug(`File field ${key} is invalid: file content is empty`);
       return false;
     }
     const fileSize = Buffer.byteLength(base64File, 'base64');
@@ -184,7 +201,12 @@ export class FileProcessor {
     if (!maxFileSize) {
       return true;
     }
-    return fileSize <= maxFileSize;
+    if (fileSize > maxFileSize) {
+      this.#logger.debug(`File field ${key} is invalid: file size ${fileSize} bytes exceeds max_upload_size ` +
+        `${maxFileSize} bytes`);
+      return false;
+    }
+    return true;
   }
 
   #isFilePathString(str: string, formConfig: FormConfigInternal | JoinTable, key: string, item: DataItem) {
@@ -243,6 +265,7 @@ export class FileProcessor {
         targetDir = `${targetDir}/${configKey}`;
       }
       const fullPath = `${targetDir}/${fileName}`;
+      this.#logger.debug(`Writing file ${fullPath}`);
       await this.#createDir(targetDir);
       await writeFile(fullPath, base64File, { encoding: 'base64' });
       const filePath = `${this.#formId}/${configKey ? configKey + '/' : ''}${fileName}`;
@@ -276,7 +299,7 @@ export class FileProcessor {
         this.#logger.debug(`Removed file ${dirPath}${file}`);
       }
     } catch (err) {
-      this.#logger.error(err);
+      this.#logger.error(`Could not remove old files for key ${key} of item ${itemId}:`, err);
     }
   }
 }

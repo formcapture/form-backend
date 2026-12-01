@@ -4,7 +4,7 @@ import { Logger } from 'winston';
 
 import { FormBackendErrorCode } from '../errors/FormBackendErrorCode';
 import { DatabaseError } from '../errors/GenericRequestError';
-import { setupLogger } from '../logger';
+import { getErrorCause, setupLogger, toLogString, toPgErrorLogString, truncate } from '../logger';
 import { isFormConfig } from '../typeguards/formConfig';
 import { FormConfig } from '../types/formConfig';
 import { FormConfigInternal } from '../types/formConfigInternal';
@@ -172,6 +172,7 @@ class FormConfigProcessor {
   ) {
     const schema = formConfig.dataSource?.schema || this.#pgClient.schemaName!;
     const tableName = formConfig.dataSource?.tableName;
+    this.#logger.debug(`Processing config for table ${schema}.${tableName}`);
     const tableDefinition = await this.#getTableDefinition(schema, tableName, formConfig);
     const properties = this.#mergeDefinitionAndProps(tableDefinition, formConfig.properties ?? {});
     this.#addRequiredFileProperties(properties);
@@ -210,6 +211,10 @@ class FormConfigProcessor {
     config = await this.#processJoinTables(formConfig, config);
     config = await this.#processLookupTables(formConfig, config);
 
+    this.#logger.debug(`Processed config for table ${schema}.${tableName}. ` +
+      `Included properties: ${toLogString(includedProperties)}, ` +
+      `included properties table: ${toLogString(includedPropertiesTable)}, ` +
+      `order: ${sanitizedOrder}, orderBy: ${sanitizedOrderBy}`);
     return config;
   }
 
@@ -425,25 +430,40 @@ class FormConfigProcessor {
   async #getTableDefinition(schema: string, tableName: string, formConfig: FormConfig | JoinTable) {
     // TODO also get table definition of join tables
     if (!tableName) {
+      this.#logger.debug('No table name configured. Skipping table definition.');
       return;
     }
-    const response = await fetch(this.#pgUrl, {
-      headers: {
-        Authorization: `Bearer ${this.#postgrestToken}`,
-        'Accept-Profile': schema
-      }
-    });
+    this.#logger.debug(`Requesting table definitions from ${this.#pgUrl} (Accept-Profile: ${schema})`);
+    let response: Response;
+    try {
+      response = await fetch(this.#pgUrl, {
+        headers: {
+          Authorization: `Bearer ${this.#postgrestToken}`,
+          'Accept-Profile': schema
+        }
+      });
+    } catch (err) {
+      // fetch only states "fetch failed", the actual reason (e.g. ECONNREFUSED, ENOTFOUND) is the cause
+      this.#logger.error(`Could not reach postgrest at ${this.#pgUrl}. Cause: ${getErrorCause(err)}`);
+      throw err;
+    }
     if (!response.ok) {
-      this.#logger.error(response.statusText);
+      const body = await response.text().catch(() => '');
+      this.#logger.error(`Could not get table definitions for schema ${schema} from ${this.#pgUrl}. ` +
+        `Status: ${response.status} ${response.statusText}. Response: ${truncate(body)}`);
       return;
     }
     const swaggerDoc = await response.json();
     const tableDefinition = swaggerDoc.definitions?.[tableName];
 
     if (!tableDefinition) {
-      this.#logger.error(`Table definition for table ${tableName} not found in swagger doc`);
+      // postgrest only lists the tables of the schema the requesting role has access to
+      this.#logger.error(`Table definition for table ${tableName} not found in swagger doc of schema ${schema}. ` +
+        `Available definitions: ${Object.keys(swaggerDoc.definitions ?? {}).join(', ')}`);
       return;
     }
+    this.#logger.debug(`Found table definition for ${schema}.${tableName} with columns: ` +
+      Object.keys(tableDefinition.properties ?? {}).join(', '));
 
     if (formConfig.includedProperties) {
       // filter out only the properties that are included in the form config
@@ -472,6 +492,7 @@ class FormConfigProcessor {
         }
         // TODO if order by column matches key, order by display value
         const enums = await this.#requestEnumData(key, propertiesClone[key], formConfig);
+        this.#logger.debug(`Resolved ${enums?.length ?? 'no'} enum values for property ${key}`);
         if (enums) {
           property.enumSource = [{
             source: enums.map(e => {
@@ -501,6 +522,8 @@ class FormConfigProcessor {
     const columns = [propertyName, props.resolveToColumn];
     const selectStatement = columns.toString();
 
+    this.#logger.debug(`Requesting enum data for property ${propertyName} from ` +
+      `${schema || this.#pgClient.schemaName}.${tableName} (select: ${selectStatement})`);
     // TODO add sorting and limit opts
     const data = await this.#pgClient
       .schema(schema || this.#pgClient.schemaName!)
@@ -508,7 +531,9 @@ class FormConfigProcessor {
       .select(selectStatement);
 
     if (data.error || data.status !== 200) {
-      this.#logger.error(data.error);
+      this.#logger.error(`Could not get enum data for property ${propertyName} from table ${tableName}. ` +
+        `Status: ${data.status}. Error: ${toPgErrorLogString(data.error)}`);
+      this.#logger.debug(`Complete error: ${toLogString(data.error)}`);
       return;
     }
 
@@ -530,6 +555,7 @@ class FormConfigProcessor {
     for (const key in joinTables) {
       if (Object.hasOwn(joinTables, key)) {
         const joinTable = joinTables[key];
+        this.#logger.debug(`Processing join table ${key} (${joinTable.relationship})`);
         const joinTableConfig = await this.processConfig(joinTable);
         if (!config.dataSource.joinTables) {
           config.dataSource.joinTables = {};
@@ -583,6 +609,7 @@ class FormConfigProcessor {
     for (const key in lookupTables) {
       if (Object.hasOwn(lookupTables, key)) {
         const lookupTable = lookupTables[key];
+        this.#logger.debug(`Processing lookup table ${key}`);
         const lookupTableConfig = await this.processConfig(lookupTable);
         if (!config.dataSource.lookupTables) {
           config.dataSource.lookupTables = {};

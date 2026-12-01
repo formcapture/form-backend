@@ -2,6 +2,7 @@ import { generateKeyPairSync } from 'crypto';
 
 import jwt, { JwtPayload } from 'jsonwebtoken';
 
+import { clearLoggerCache } from '../logger';
 import { Opts } from '../types/opts';
 
 import {
@@ -118,6 +119,28 @@ describe('Keycloak', () => {
         const decodedToken = decodeToken(signToken('https://public.foo/auth/realms/foo', 'RS256', -10), realOpts);
         expect(decodedToken).toBeUndefined();
       });
+      it('logs the reason and the expected and actual issuer on debug level', () => {
+        jwt.decode = jest.requireActual('jsonwebtoken').decode;
+        // replaced as a whole, assigning undefined to an env var would set the string "undefined"
+        const env = process.env;
+        process.env = { ...env, LOG_LEVEL: 'debug' };
+        const lines: string[] = [];
+        jest.spyOn(console, 'log').mockImplementation((line: string) => {
+          lines.push(line);
+        });
+        clearLoggerCache();
+
+        try {
+          decodeToken(signToken('http://foo/auth/realms/foo'), realOpts);
+        } finally {
+          process.env = env;
+          jest.restoreAllMocks();
+        }
+
+        const output = lines.join('\n');
+        expect(output).toContain('jwt issuer invalid. expected: https://public.foo/auth/realms/foo');
+        expect(output).toContain('"iss":"http://foo/auth/realms/foo"');
+      });
     });
   });
 
@@ -206,7 +229,9 @@ describe('Keycloak', () => {
     });
 
     it('does not cache failed token requests', async () => {
-      fetchMock.mockResolvedValueOnce({ ok: false, status: 401 }).mockResolvedValueOnce(tokenResponse('foo', 60));
+      fetchMock
+        .mockResolvedValueOnce({ ok: false, status: 401, text: async () => '{"error":"unauthorized_client"}' })
+        .mockResolvedValueOnce(tokenResponse('foo', 60));
 
       expect(await getPostgrestJwt(opts)).toBeUndefined();
       expect(await getPostgrestJwt(opts)).toBe('foo');
@@ -236,23 +261,83 @@ describe('Keycloak', () => {
       expect(postgrestJwt).toBe(mockData.access_token);
     });
     it('returns undefined if the token request fails', async () => {
-      fetchMock.mockReturnValue({ ok: false, status: 401 });
+      fetchMock.mockReturnValue({ ok: false, status: 401, text: async () => '{"error":"unauthorized_client"}' });
 
       expect(await getPostgrestJwt(opts)).toBeUndefined();
     });
-    it('decodes the token for logging if log level is verbose', async () => {
-      const verifyMock = jest.fn().mockReturnValue({});
-      jwt.verify = verifyMock;
+    it('decodes the token without verification for logging if log level is debug', async () => {
+      const decodeMock = jest.fn().mockReturnValue({});
+      jwt.decode = decodeMock;
       fetchMock.mockReturnValue({
         ok: true,
         // eslint-disable-next-line camelcase
         json: async () => ({ access_token: 'foo' })
       });
+      const env = process.env;
+      process.env = { ...env, LOG_LEVEL: 'debug' };
+      jest.spyOn(console, 'log').mockImplementation(() => undefined);
 
-      const postgrestJwt = await getPostgrestJwt({ ...opts, LOG_LEVEL: 'verbose' } as Opts);
+      try {
+        const postgrestJwt = await getPostgrestJwt(opts);
 
-      expect(verifyMock).toHaveBeenCalledWith('foo', expect.anything(), expect.anything());
-      expect(postgrestJwt).toBe('foo');
+        expect(decodeMock).toHaveBeenCalledWith('foo');
+        expect(postgrestJwt).toBe('foo');
+      } finally {
+        process.env = env;
+        jest.restoreAllMocks();
+      }
+    });
+    it('does not decode the token if log level is not debug', async () => {
+      const decodeMock = jest.fn();
+      jwt.decode = decodeMock;
+      fetchMock.mockReturnValue({
+        ok: true,
+        // eslint-disable-next-line camelcase
+        json: async () => ({ access_token: 'foo' })
+      });
+      const env = process.env;
+      process.env = { ...env, LOG_LEVEL: 'info' };
+
+      try {
+        expect(await getPostgrestJwt(opts)).toBe('foo');
+        expect(decodeMock).not.toHaveBeenCalled();
+      } finally {
+        process.env = env;
+      }
+    });
+    it('logs the response of a failed token request truncated', async () => {
+      const html = '<html><body>502 Bad Gateway</body></html>' + ' '.repeat(5000);
+      fetchMock.mockResolvedValue({ ok: false, status: 502, text: async () => html });
+      const lines: string[] = [];
+      jest.spyOn(console, 'log').mockImplementation((line: string) => {
+        lines.push(line);
+      });
+      clearLoggerCache();
+
+      try {
+        expect(await getPostgrestJwt(opts)).toBeUndefined();
+      } finally {
+        jest.restoreAllMocks();
+      }
+
+      const errorLines = lines.filter(line => line.includes(' ERROR: '));
+      expect(errorLines).toHaveLength(1);
+      expect(errorLines[0]).toContain('Status: 502. Response: <html><body>502 Bad Gateway</body></html>');
+      expect(errorLines[0]).toContain(`… (${html.length} chars)`);
+      expect(errorLines[0].length).toBeLessThan(500);
+    });
+    it('rethrows network errors', async () => {
+      const error = new Error('fetch failed', { cause: new Error('getaddrinfo ENOTFOUND keycloak') });
+      fetchMock.mockRejectedValue(error);
+      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      jest.spyOn(console, 'log').mockImplementation(() => undefined);
+
+      try {
+        await expect(getPostgrestJwt(opts)).rejects.toBe(error);
+      } finally {
+        errorSpy.mockRestore();
+        jest.restoreAllMocks();
+      }
     });
   });
 });

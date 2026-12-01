@@ -7,7 +7,7 @@ import helmet from 'helmet';
 
 import createApiRouter from './api/index';
 import { getPostgrestJwt, harmonizePublicKey } from './keycloak/keycloak';
-import { setupLogger } from './logger';
+import { getLoggableOpts, setupLogger } from './logger';
 import { Opts } from './types/opts';
 
 export const runapp = async () => {
@@ -22,7 +22,7 @@ export const runapp = async () => {
 const prepare = async () => {
   dotenv.config();
   const logger = setupLogger({ label: 'app:prepare' });
-  logger.debug('Preparing app');
+  logger.debug(`Preparing app (NODE_ENV: ${process.env.NODE_ENV}, LOG_LEVEL: ${process.env.LOG_LEVEL ?? 'info'})`);
 
   const opts: Opts = {
     FILE_UPLOAD_DIR: process.env.FILE_UPLOAD_DIR ?? 'files',
@@ -50,10 +50,10 @@ const prepare = async () => {
     'POSTGREST_KEYCLOAK_CLIENT_SECRET'
   ];
 
-  const allKeysPresent = requiredKeys.every(key => opts[key] !== undefined);
+  const missingKeys = requiredKeys.filter(key => opts[key] === undefined);
 
-  if (!allKeysPresent) {
-    logger.error('Missing required env keys');
+  if (missingKeys.length > 0) {
+    logger.error(`Missing required env keys: ${missingKeys.join(', ')}`);
     process.exit(1);
   }
 
@@ -62,6 +62,7 @@ const prepare = async () => {
 
 export const checkConnection = async (opts: Opts): Promise<boolean> => {
   const logger = setupLogger({ label: 'app:checkConnection' });
+  logger.debug(`Checking connection to postgrest at ${opts.POSTGREST_URL} (schema ${opts.POSTGREST_DEFAULT_SCHEMA})`);
   const postgrestToken = await getPostgrestJwt(opts);
   if (!postgrestToken) {
     logger.error('Failed to get postgrest token for postgrest client');
@@ -83,6 +84,7 @@ export const checkConnection = async (opts: Opts): Promise<boolean> => {
       last_start: new Date().toISOString()
     })
     .eq('id', 1);
+  logger.debug(`Healthcheck response: status ${response.status} ${response.statusText}`);
   if (response.status && response.status >= 200 && response.status < 300) {
     logger.info('App is ready - Connected via postgrest correctly.');
     return true;
@@ -128,8 +130,8 @@ const run = (opts: Opts) => {
     logger.info('----------------------------------------');
     logger.info(`🚀 form-backend listening at localhost:${port}`);
     logger.info('📦 Environment variables loaded:');
-    Object.keys(opts).forEach((key) => {
-      logger.debug(`🌐 ${key}: ${opts[key as keyof Opts]}`);
+    Object.entries(getLoggableOpts(opts)).forEach(([key, value]) => {
+      logger.debug(`🌐 ${key}: ${value}`);
     });
     logger.info('----------------------------------------');
   });

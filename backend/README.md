@@ -69,8 +69,8 @@ the token check (including the reason if a token is rejected), the user roles an
 permission check, the PostgREST token request, the table definitions, all PostgREST requests with
 status, row count and error details, and the handling of files. All log lines of a request share a request id (`[req <id>]`).
 Secrets and tokens are not logged, long values like base64 encoded files are truncated.
-On error level, PostgREST errors are logged without their `details`, as these can contain the values
-of a row (e.g. for a unique constraint violation). The complete error is logged on debug level.
+On error level, PostgREST errors are logged with their error code only, as message, details and hint can
+contain the values of a row (e.g. for a unique constraint violation). The complete error is logged on debug level.
 
 The debug logs contain the submitted form data, which may include personal data. Enable the debug
 level only temporarily and handle the logs accordingly.

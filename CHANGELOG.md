@@ -1,3 +1,15 @@
+# [4.2.0](https://github.com/formcapture/form-backend/compare/v4.1.0...v4.2.0) (2026-12-01)
+
+
+### Bug Fixes
+
+* prevent sensitive auth and postgres logs ([5860175](https://github.com/formcapture/form-backend/commit/58601750b048862093ea43bf353b11df0acd1515))
+
+
+### Features
+
+* log the complete backend data flow on debug level ([930887a](https://github.com/formcapture/form-backend/commit/930887aa10d311b98790ab1e4427a8c04fe82b4d))
+
 # [4.1.0](https://github.com/formcapture/form-backend/compare/v4.0.2...v4.1.0) (2026-11-27)
 
 

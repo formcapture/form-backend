@@ -1496,7 +1496,10 @@ describe('DataProcessor', () => {
     it('logs the error of the update response', async () => {
       const insert = jest.fn(() => ({ select: () => Promise.resolve({ status: 201, data: [{ id: '1' }] }) }));
       const update = jest.fn(() => ({
-        eq: () => Promise.resolve({ status: 400, error: { message: 'update failed' } })
+        eq: () => Promise.resolve({
+          status: 400,
+          error: { code: 'PGRST204', message: 'update failed: max@example.org' }
+        })
       }));
       const pgClient = {
         schemaName: 'public',
@@ -1518,7 +1521,10 @@ describe('DataProcessor', () => {
       const result = await dataProcessor.createItemData({ file: 'data:image/png;base64,xxx' }, formConfig);
 
       expect(result).toEqual({ success: false });
-      expect(mockLogger.error).toHaveBeenCalledWith(expect.stringContaining('update failed'));
+      expect(mockLogger.error).toHaveBeenCalledWith(expect.stringContaining('Status: 400. Error: {"code":"PGRST204"}'));
+      // the message may contain row values, it is only logged on debug level
+      expect(mockLogger.error).not.toHaveBeenCalledWith(expect.stringContaining('max@example.org'));
+      expect(mockLogger.debug).toHaveBeenCalledWith(expect.stringContaining('update failed: max@example.org'));
     });
   });
 

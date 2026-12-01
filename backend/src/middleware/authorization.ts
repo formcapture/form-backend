@@ -2,7 +2,7 @@ import { NextFunction, Response } from 'express';
 
 import { AuthenticationError } from '../errors/GenericRequestError';
 import { decodeToken, getRolesFromToken, getTokenFromHeader } from '../keycloak/keycloak';
-import { setupLogger } from '../logger';
+import { setupLogger, toLogString } from '../logger';
 import FormConfigProcessor from '../processor/formConfig';
 import { FormConfig } from '../types/formConfig';
 import { FormConfigRequest } from '../types/formConfigRequest';
@@ -46,10 +46,16 @@ export const userRolesLoader = (userRolesLoaderOpts: UserRolesLoaderOpts) => {
       const decodedToken = decodeToken(token, userRolesLoaderOpts.opts);
       const userRoles = getRolesFromToken(decodedToken, userRolesLoaderOpts.opts);
       req.userRoles = userRoles ?? [];
+      const clientId = userRolesLoaderOpts.opts.KC_CLIENT_APP_ID;
+      logger.debug(`User roles for client ${clientId}: ${toLogString(req.userRoles)}`);
+      if (decodedToken && req.userRoles.length === 0) {
+        logger.debug(`Token is valid, but contains no roles for client ${clientId}. ` +
+          `Clients with roles in token: ${toLogString(Object.keys(decodedToken.resource_access ?? {}))}`);
+      }
       next();
     } catch (err) {
       const e = new AuthenticationError('Failed loading user roles');
-      logger.debug('User roles loading failed', err);
+      logger.debug('User roles loading failed:', err);
       next(e);
     }
   };
@@ -65,15 +71,23 @@ export const authorization = (authorizationOpts: AuthorizationOpts) => {
   return (req: FormConfigRequest, res: Response, next: NextFunction) => {
     try {
       const userRoles = req.userRoles;
-      const hasPermission = authorizationOpts.requiredPermissions
-        .every((permission) => checkPermission(req.formConfig, permission, userRoles));
+      const permissionResults: { permission: Permission; granted: boolean }[] = [];
+      // stops at the first denied permission, like before
+      const hasPermission = authorizationOpts.requiredPermissions.every((permission) => {
+        const granted = checkPermission(req.formConfig, permission, userRoles);
+        permissionResults.push({ permission, granted });
+        return granted;
+      });
+      logger.debug(`Permission check for form ${req.params?.formId}: ${toLogString(permissionResults)}. ` +
+        `User roles: ${toLogString(userRoles)}, form access: ${toLogString(req.formConfig?.access)}, ` +
+        `form views: ${toLogString(req.formConfig?.views)}`);
       if (hasPermission) {
         return next();
       }
       next(new AuthenticationError(`Insufficient permissions for form ${req.params.formId}`));
     } catch (err) {
       const msg = 'Authorization failed';
-      logger.debug(msg, err);
+      logger.debug(`${msg}:`, err);
       next(new AuthenticationError(msg));
     }
   };

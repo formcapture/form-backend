@@ -1,5 +1,6 @@
 import { PostgrestClient, PostgrestQueryBuilder } from '@supabase/postgrest-js';
 
+import { clearLoggerCache } from '../logger';
 import { FormConfig } from '../types/formConfig';
 import { FormConfigInternal } from '../types/formConfigInternal';
 import { Opts } from '../types/opts';
@@ -252,6 +253,69 @@ describe('FormConfigProcessor', () => {
         expect(processedConfig.dataSource.orderBy).toBe(formConfig.dataSource.idColumn);
       });
     });
+    describe('table definition errors', () => {
+      const formConfig = {
+        dataSource: { tableName: 'fountains', schema: 'sampledata' },
+        views: {}
+      } as unknown as FormConfig;
+      let lines: string[];
+
+      beforeEach(() => {
+        lines = [];
+        jest.spyOn(console, 'log').mockImplementation((line: string) => {
+          lines.push(line);
+        });
+        clearLoggerCache();
+      });
+
+      afterEach(() => {
+        jest.restoreAllMocks();
+      });
+
+      const createProcessor = () => new FormConfigProcessor(
+        { POSTGREST_URL: 'http://postgrest:3000' } as Opts, {} as PostgrestClient<any, any, any>, ''
+      );
+
+      it('logs status and response of a failed table definition request', async () => {
+        fetchMock.mockResolvedValue({
+          ok: false,
+          status: 401,
+          statusText: 'Unauthorized',
+          text: async () => '{"code":"PGRST301","message":"JWSError JWSInvalidSignature"}'
+        });
+
+        // a missing table definition currently still ends in a TypeError, only the logging is checked here
+        await expect(createProcessor().processConfig(formConfig)).rejects.toThrow();
+
+        expect(lines.join('\n')).toContain(
+          'Could not get table definitions for schema sampledata from http://postgrest:3000. ' +
+          'Status: 401 Unauthorized. Response: {"code":"PGRST301","message":"JWSError JWSInvalidSignature"}'
+        );
+      });
+
+      it('logs the available table definitions if the table is missing', async () => {
+        fetchMock.mockResolvedValue(createFetchResponse({ definitions: { foo: {}, bar: {} } }));
+
+        await expect(createProcessor().processConfig(formConfig)).rejects.toThrow();
+
+        expect(lines.join('\n')).toContain(
+          'Table definition for table fountains not found in swagger doc of schema sampledata. ' +
+          'Available definitions: foo, bar'
+        );
+      });
+
+      it('logs the cause of a network error and rethrows it', async () => {
+        const error = new Error('fetch failed', { cause: new Error('connect ECONNREFUSED 127.0.0.1:3000') });
+        fetchMock.mockRejectedValue(error);
+
+        await expect(createProcessor().processConfig(formConfig)).rejects.toBe(error);
+
+        expect(lines.join('\n')).toContain(
+          'Could not reach postgrest at http://postgrest:3000. Cause: Error: connect ECONNREFUSED 127.0.0.1:3000'
+        );
+      });
+    });
+
     it('creates the table definition of the complete table by default', async () => {
       const formConfig: FormConfig = {
         dataSource: {

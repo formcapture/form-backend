@@ -10,6 +10,7 @@ import FormService from './form';
 
 const mockLogger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 jest.mock('../logger', () => ({
+  ...jest.requireActual('../logger'),
   setupLogger: () => mockLogger
 }));
 
@@ -643,7 +644,7 @@ describe('FormService', () => {
 
       expect(next).toHaveBeenCalledWith(err);
       const expectedLogger = err instanceof GenericRequestError ? mockLogger.debug : mockLogger.error;
-      expect(expectedLogger).toHaveBeenCalledWith(expect.stringMatching(/^Cannot .+: handler failed$/));
+      expect(expectedLogger).toHaveBeenCalledWith(expect.stringMatching(/^Cannot .+:$/), err);
     });
 
     it('getFile rejects a missing file identifier', async () => {

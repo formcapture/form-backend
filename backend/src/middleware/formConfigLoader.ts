@@ -29,6 +29,7 @@ export const formConfigLoader = ({formConfigsDir}: {formConfigsDir: string}) => 
       }
       // TODO validate formConfig
       const formConfigPath = path.join(configsDir, formId + '.json');
+      logger.debug(`Loading form config ${formId} from ${configsDir}`);
       const formConfigsDirContent = await fs.readdir(
         configsDir,
         { encoding: 'utf-8' }
@@ -37,6 +38,7 @@ export const formConfigLoader = ({formConfigsDir}: {formConfigsDir: string}) => 
         .filter(f => f.endsWith('.json'))
         .map(f => f.split('.')[0]);
       if (!formConfigs.includes(formId)) {
+        logger.debug(`Form config ${formId} not found. Available form configs: ${formConfigs.join(', ')}`);
         next(new GenericRequestError(
           `Form config for formId ${formId} not found`, 404, {errorCode: FormBackendErrorCode.FORM_CONFIG_NOT_FOUND})
         );
@@ -47,9 +49,11 @@ export const formConfigLoader = ({formConfigsDir}: {formConfigsDir: string}) => 
       // minor hack to allow overwriting the type of req
       const modifiedRequest = req as FormConfigRequest;
       modifiedRequest.formConfig = formConfig;
+      logger.debug(`Loaded form config ${formConfigPath}`);
       next();
     } catch (err) {
-      logger.debug('Cannot get form.', err);
+      // e.g. missing directory or invalid JSON
+      logger.error('Cannot load form config:', err);
       next(new InternalServerError());
     }
   };

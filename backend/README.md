@@ -34,7 +34,8 @@ The integration tests in `integration/` run the real backend against a real Post
 removes them afterwards. Keycloak is not started: the tests sign user tokens with their own RS256 key
 and a small stub hands out the PostgREST tokens (see `integration/helpers`).
 
-- Show the backend logs: `npm run test:integration -- --silent=false`
+- Show the backend logs of a single suite (with several suites Jest does not show them):
+  `LOG_LEVEL=debug npm run test:integration -- --silent=false integration/crud.int.spec.ts`
 - Keep the containers after the run for inspection: `INTEGRATION_KEEP_STACK=1 npm run test:integration`,
   remove them with `docker compose -p fb-integration down -v`
 
@@ -59,4 +60,17 @@ variable here.
 | `KC_PUBLIC_URL`                           | Keycloak auth URL as reached by the browser, e.g. `https://auth.example.org/auth`. Must match the issuer of user tokens (`<KC_PUBLIC_URL>/realms/<KC_REALM>`) |
 | `KC_PUBLIC_KEY`                           | The public key of the Keycloak realm. Works with both PEM and JWK format. User tokens must be signed with RS256 (the Keycloak default)                    |
 | `KC_CLIENT_APP_ID`                        | The ID of the Keycloak client used for the app. Only roles from this client will be considered                                                           |
-| `LOG_LEVEL`                               | The log level for the logger. Optional. Valid values: `'debug'`, `'verbose'`, `'info'`, `'warn'`, `'error'`                                              |
+| `LOG_LEVEL`                               | The log level for the logger. Optional. Valid values: `'debug'`, `'verbose'`, `'info'`, `'warn'`, `'error'`. See [Debugging](#debugging)                  |
+
+## Debugging
+
+With `LOG_LEVEL=debug` the backend logs the complete data flow of each request: the loaded form config,
+the token check (including the reason if a token is rejected), the user roles and the result of each
+permission check, the PostgREST token request, the table definitions, all PostgREST requests with
+status, row count and error details, and the handling of files. All log lines of a request share a request id (`[req <id>]`).
+Secrets and tokens are not logged, long values like base64 encoded files are truncated.
+On error level, PostgREST errors are logged without their `details`, as these can contain the values
+of a row (e.g. for a unique constraint violation). The complete error is logged on debug level.
+
+The debug logs contain the submitted form data, which may include personal data. Enable the debug
+level only temporarily and handle the logs accordingly.

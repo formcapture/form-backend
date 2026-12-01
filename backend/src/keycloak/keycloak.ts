@@ -60,9 +60,14 @@ export const decodeToken = (token: string|undefined, opts: Opts) => {
     if (logger.isDebugEnabled()) {
       // unverified claims, only for comparing them with the expected values
       const claims = jwt.decode(token) as JwtPayload | null;
+      const exp = claims?.exp;
+      const expiresAt = typeof exp === 'number' && Number.isFinite(exp) ? new Date(exp * 1000) : undefined;
+      const expirationLog = expiresAt && Number.isFinite(expiresAt.getTime())
+        ? ` (expires ${expiresAt.toISOString()})`
+        : '';
       logger.debug(`Expected issuer: ${issuerUrl}, algorithm: RS256. Unverified token claims: ` +
         toLogString({ iss: claims?.iss, azp: claims?.azp, aud: claims?.aud, exp: claims?.exp }) +
-        (claims?.exp ? ` (expires ${new Date(claims.exp * 1000).toISOString()})` : ''));
+        expirationLog);
     }
   }
 };
@@ -75,7 +80,7 @@ export const getTokenFromHeader = (authorization: string|undefined) => {
   }
   const [scheme, token] = authorization.split(' ');
   if (!scheme || scheme.toLowerCase() !== 'bearer') {
-    logger.debug(`Authorization header has unsupported scheme "${scheme}". Handling request as anonymous user.`);
+    logger.debug('Authorization header has unsupported authentication scheme. Handling request as anonymous user.');
     return;
   }
   return token;

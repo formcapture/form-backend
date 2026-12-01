@@ -75,6 +75,28 @@ describe('Keycloak', () => {
       const decodedToken = decodeToken(token, opts);
       expect(decodedToken).toBeUndefined();
     });
+    it.each(['not-a-number', 1e100])('does not throw when an unverified exp claim is %s', (exp) => {
+      const env = process.env;
+      process.env = { ...env, LOG_LEVEL: 'debug' };
+      const lines: string[] = [];
+      jest.spyOn(console, 'log').mockImplementation((line: string) => {
+        lines.push(line);
+      });
+      jwt.verify = jest.fn(() => {
+        throw new Error('invalid token');
+      });
+      jwt.decode = jest.fn().mockReturnValue({ exp });
+      clearLoggerCache();
+
+      try {
+        expect(decodeToken('foo', opts)).toBeUndefined();
+      } finally {
+        process.env = env;
+        jest.restoreAllMocks();
+      }
+
+      expect(lines.join('\n')).not.toContain('(expires');
+    });
     it('verifies the issuer against the public keycloak url, not the internal one', () => {
       const verifyMock = jest.fn();
       jwt.verify = verifyMock;
@@ -167,6 +189,25 @@ describe('Keycloak', () => {
       const authorization = 'Foo foo';
       const token = getTokenFromHeader(authorization);
       expect(token).toBeUndefined();
+    });
+    it('does not log the value of an unsupported authorization scheme', () => {
+      const env = process.env;
+      process.env = { ...env, LOG_LEVEL: 'debug' };
+      const authorization = 'untrusted-secret-value';
+      const lines: string[] = [];
+      jest.spyOn(console, 'log').mockImplementation((line: string) => {
+        lines.push(line);
+      });
+      clearLoggerCache();
+
+      try {
+        expect(getTokenFromHeader(authorization)).toBeUndefined();
+      } finally {
+        process.env = env;
+        jest.restoreAllMocks();
+      }
+
+      expect(lines.join('\n')).not.toContain(authorization);
     });
   });
   describe('getRolesFromToken', () => {

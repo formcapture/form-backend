@@ -157,24 +157,25 @@ describe('logger', () => {
   });
 
   describe('toPgErrorLogString', () => {
-    it('only keeps code, message and hint', () => {
+    it('only keeps the error code, excluding value-bearing messages and hints', () => {
       const error = {
-        code: '23505',
-        message: 'duplicate key value violates unique constraint "contacts_email_key"',
+        code: '22P02',
+        message: 'invalid input syntax for type integer: "max@example.org"',
         details: 'Key (email)=(max@example.org) already exists.',
-        hint: null
+        hint: 'The submitted value "max@example.org" is invalid.'
       };
       const result = toPgErrorLogString(error);
-      expect(result).toBe(
-        '{"code":"23505","message":"duplicate key value violates unique constraint \\"contacts_email_key\\"",' +
-        '"hint":null}'
-      );
+      expect(result).toBe('{"code":"22P02"}');
       expect(result).not.toContain('max@example.org');
     });
 
     it('handles missing errors', () => {
-      expect(toPgErrorLogString(undefined)).toBe('undefined');
-      expect(toPgErrorLogString(null)).toBe('null');
+      expect(toPgErrorLogString(undefined)).toBe('{}');
+      expect(toPgErrorLogString(null)).toBe('{}');
+    });
+
+    it('does not serialize non-object errors', () => {
+      expect(toPgErrorLogString('max@example.org')).toBe('{}');
     });
   });
 });

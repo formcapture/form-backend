@@ -55,17 +55,16 @@ export const getErrorCause = (err: unknown) => {
 };
 
 /**
- * Serializes a postgrest error for logging on error level. Only contains the parts without
- * row values, as e.g. the details of a constraint violation contain the values of the row.
+ * Serializes safe postgrest error metadata for logging on error level.
  * @param error The postgrest error.
  * @returns The serialized error.
  */
 export const toPgErrorLogString = (error: unknown) => {
   if (!error || typeof error !== 'object') {
-    return toLogString(error);
+    return toLogString({});
   }
-  const { code, message, hint } = error as Record<string, unknown>;
-  return toLogString({ code, message, hint });
+  const { code } = error as Record<string, unknown>;
+  return toLogString({ code });
 };
 
 /**

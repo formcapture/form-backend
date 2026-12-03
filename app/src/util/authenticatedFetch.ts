@@ -2,6 +2,8 @@ import Keycloak from 'keycloak-js';
 
 import Logger from '@terrestris/base-util/dist/Logger';
 
+import { getEmbedToken } from '../singletons/keycloak';
+
 export const authenticatedFetch = async (url: string, opts: Record<string, any>, keycloak?: Keycloak) => {
   if (keycloak) {
     try {
@@ -11,8 +13,9 @@ export const authenticatedFetch = async (url: string, opts: Record<string, any>,
     }
   }
   const headers = opts.headers || {};
-  if (keycloak?.token) {
-    headers.Authorization = `Bearer ${keycloak.token}`;
+  const token = keycloak?.token ?? getEmbedToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
   }
   return fetch(url, {
     ...opts,

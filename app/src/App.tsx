@@ -13,8 +13,9 @@ import { TOAST_MESSAGE } from './constants/toastMessage';
 import i18n, {
   initOpts
 } from './i18n/i18n';
-import { getKeycloakInst, setKeycloakInst } from './singletons/keycloak';
+import { getEmbedToken, getKeycloakInst, setKeycloakInst } from './singletons/keycloak';
 import api from './util/api';
+import { requestEmbedToken } from './util/embedToken';
 import { registerCustomEditors } from './util/registerEditors';
 import { getFilterFromUrl, getOrderFromUrl } from './util/url';
 
@@ -109,7 +110,7 @@ const App: React.FC = () => {
   const [errorInfo, setErrorInfo] = useState<any | undefined>(undefined); // TODO: type this properly
 
   const handleUnauthorized = async (keycloakConfig: KeycloakConfig, kc?: Keycloak) => {
-    if (kc?.token) {
+    if (kc?.token || getEmbedToken()) {
       // User is authenticated but lacks permission (403-equivalent) → show error page
       setUnauthorizedWithToken(true);
       return;
@@ -216,8 +217,9 @@ const App: React.FC = () => {
       await i18n.init(initOpts);
 
       const start = Date.now();
-      const keycloakConfig = await fetchKeycloakConfig();
-      const kc = await initializeKeycloak(keycloakConfig);
+      const [keycloakConfig, embedToken] = await Promise.all([fetchKeycloakConfig(), requestEmbedToken()]);
+      // with the portal's token skip keycloak-js: its check-sso redirect fails in a cross-site iframe
+      const kc = embedToken ? undefined : await initializeKeycloak(keycloakConfig);
       const fetchedData = await fetchData(kc);
       if (fetchedData && fetchedData.error === 401) {
         await handleUnauthorized(keycloakConfig, kc);

@@ -7,7 +7,7 @@ import Logger from '@terrestris/base-util/dist/Logger';
 
 import App, { FormConfiguration } from './App';
 import i18n from './i18n/i18nTest';
-import { setKeycloakInst } from './singletons/keycloak';
+import { getEmbedToken, setEmbedToken, setKeycloakInst } from './singletons/keycloak';
 import { authenticatedFetch } from './util/authenticatedFetch';
 
 let mockKeycloak: any;
@@ -282,6 +282,33 @@ describe('App', () => {
       expect(screen.queryByText('Seite wird geladen…')).toBeNull();
       expect(screen.getByText('Hoppla, da ist etwas schiefgelaufen!')).not.toBeNull();
     }, {timeout: 400});
+  });
+
+  it('uses the token of the embedding portal and skips keycloak', async () => {
+    delete (globalThis as any).window.location;
+    (globalThis as any).window.location = new URL('http://localhost?view=item&formId=abc&itemId=123');
+    const parent = {
+      origin: 'http://localhost',
+      postMessage: vi.fn(() => window.dispatchEvent(new MessageEvent('message', {
+        data: { type: 'embedit/token', payload: { token: 'portal-token' } },
+        origin: 'http://localhost'
+      })))
+    };
+    const parentSpy = vi.spyOn(window, 'parent', 'get').mockReturnValue(parent as unknown as Window);
+
+    try {
+      render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Speichern')).not.toBeNull();
+      }, {timeout: 400});
+      expect(getEmbedToken()).toBe('portal-token');
+      expect(Keycloak).not.toHaveBeenCalled();
+      expect(authenticatedFetch).toHaveBeenCalledWith(expect.any(String), expect.anything(), undefined);
+    } finally {
+      parentSpy.mockRestore();
+      setEmbedToken(undefined);
+    }
   });
 
   it('renderes content if authorized with token', async () => {

@@ -3,6 +3,8 @@ import { describe, it, expect, vi, beforeEach, Mocked } from 'vitest';
 
 import Logger from '@terrestris/base-util/dist/Logger';
 
+import { setEmbedToken } from '../singletons/keycloak';
+
 import { authenticatedFetch } from './authenticatedFetch';
 
 globalThis.fetch = vi.fn();
@@ -12,6 +14,7 @@ describe('authenticatedFetch', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    setEmbedToken(undefined);
 
     mockKeycloak = {
       updateToken: vi.fn().mockResolvedValue(undefined),
@@ -62,6 +65,30 @@ describe('authenticatedFetch', () => {
     expect(fetch).toHaveBeenCalledWith('https://example.com', {
       headers: {
         'Content-Type': 'application/json',
+        Authorization: 'Bearer mocked-token',
+      },
+    });
+  });
+
+  it('uses the embed token if keycloak has no token', async () => {
+    setEmbedToken('portal-token');
+
+    await authenticatedFetch('https://example.com', {});
+
+    expect(fetch).toHaveBeenCalledWith('https://example.com', {
+      headers: {
+        Authorization: 'Bearer portal-token',
+      },
+    });
+  });
+
+  it('prefers the keycloak token over the embed token', async () => {
+    setEmbedToken('portal-token');
+
+    await authenticatedFetch('https://example.com', {}, mockKeycloak);
+
+    expect(fetch).toHaveBeenCalledWith('https://example.com', {
+      headers: {
         Authorization: 'Bearer mocked-token',
       },
     });

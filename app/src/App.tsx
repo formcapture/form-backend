@@ -217,9 +217,10 @@ const App: React.FC = () => {
       await i18n.init(initOpts);
 
       const start = Date.now();
-      const [keycloakConfig, embedToken] = await Promise.all([fetchKeycloakConfig(), requestEmbedToken()]);
-      // with the portal's token skip keycloak-js: its check-sso redirect fails in a cross-site iframe
-      const kc = embedToken ? undefined : await initializeKeycloak(keycloakConfig);
+      // the portal's token is only the fallback (see authenticatedFetch): keycloak's own token has the roles
+      // of this client, the portal's is needed if check-sso finds no session (keycloak on another site)
+      const [keycloakConfig] = await Promise.all([fetchKeycloakConfig(), requestEmbedToken()]);
+      const kc = await initializeKeycloak(keycloakConfig);
       const fetchedData = await fetchData(kc);
       if (fetchedData && fetchedData.error === 401) {
         await handleUnauthorized(keycloakConfig, kc);

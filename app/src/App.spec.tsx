@@ -284,7 +284,9 @@ describe('App', () => {
     }, {timeout: 400});
   });
 
-  it('uses the token of the embedding portal and skips keycloak', async () => {
+  it('keeps keycloak and stores the token of the embedding portal as fallback', async () => {
+    mockKeycloak.token = null;
+    mockKeycloak.authenticated = false;
     delete (globalThis as any).window.location;
     (globalThis as any).window.location = new URL('http://localhost?view=item&formId=abc&itemId=123');
     const parent = {
@@ -303,8 +305,8 @@ describe('App', () => {
         expect(screen.getByText('Speichern')).not.toBeNull();
       }, {timeout: 400});
       expect(getEmbedToken()).toBe('portal-token');
-      expect(Keycloak).not.toHaveBeenCalled();
-      expect(authenticatedFetch).toHaveBeenCalledWith(expect.any(String), expect.anything(), undefined);
+      expect(mockKeycloak.init).toHaveBeenCalled();
+      expect(authenticatedFetch).toHaveBeenCalledWith(expect.any(String), expect.anything(), mockKeycloak);
     } finally {
       parentSpy.mockRestore();
       setEmbedToken(undefined);

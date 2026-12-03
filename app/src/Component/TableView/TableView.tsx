@@ -644,15 +644,19 @@ const TableView: React.FC<TableViewProps> = ({
         />
       }
       <div className="content-box">
-        <Button
-          className='create-button'
-          variant='primary'
-          onClick={onCreateBtnClick}
-          aria-label={t('TableView.createEntryText')}
-        >
-          <i className="bi bi-plus-lg"></i>
-          <span className="d-none d-sm-inline">&ensp;{t('TableView.createEntryText')}</span>
-        </Button>
+        {
+          allowItemView && editable && (
+            <Button
+              className='create-button'
+              variant='primary'
+              onClick={onCreateBtnClick}
+              aria-label={t('TableView.createEntryText')}
+            >
+              <i className="bi bi-plus-lg"></i>
+              <span className="d-none d-sm-inline">&ensp;{t('TableView.createEntryText')}</span>
+            </Button>
+          )
+        }
         <div className="ag-theme-quartz" style={{ height: '80vh', width: '100%' }}>
           <AgGridReact
             cacheBlockSize={CACHE_BLOCK_SIZE}

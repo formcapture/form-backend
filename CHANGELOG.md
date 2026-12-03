@@ -1,3 +1,16 @@
+# [4.3.0](https://github.com/formcapture/form-backend/compare/v4.2.0...v4.3.0) (2026-12-03)
+
+
+### Bug Fixes
+
+* hide the create button without write permission ([09b846b](https://github.com/formcapture/form-backend/commit/09b846b6c20aca7ae1d3fd80c9e9b333d7b26484))
+* keep keycloak and use the portal token only as fallback ([fd33269](https://github.com/formcapture/form-backend/commit/fd3326911df6ba2ab2bc871c5d390fdf1784ffc4))
+
+
+### Features
+
+* use the login token of the embedding Masterportal ([46e0751](https://github.com/formcapture/form-backend/commit/46e0751ce004620a14cf4d41cc21956d50c426ef))
+
 # [4.2.0](https://github.com/formcapture/form-backend/compare/v4.1.0...v4.2.0) (2026-12-01)
 
 

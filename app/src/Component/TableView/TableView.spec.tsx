@@ -237,6 +237,15 @@ describe('<TableView />', () => {
       expect(assignMock.mock.calls[0][0]).toContain('view=item');
       expect(assignMock.mock.calls[0][0]).not.toContain('itemId');
     });
+
+    it.each([
+      ['the form is not editable', {editable: false}],
+      ['the item view is disabled', {views: {table: true, item: false}}],
+    ])('hides the create button if %s', (_, configPatch) => {
+      const data = {...mockData, config: {...mockData.config, ...configPatch}};
+      render(<TableView data={data} formId={mockFormId} />);
+      expect(screen.queryByLabelText('TableView.createEntryText')).toBeNull();
+    });
   });
 
   it('calls the keycloak login if fetching the rows is unauthorized', async () => {

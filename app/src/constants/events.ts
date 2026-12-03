@@ -26,7 +26,11 @@ export const RECEIVE_EVENTS = {
    * Sends the selected feature.
    */
   sendFeature: 'embedit/sendFeature',
-  editRecord: 'embedit/editRecord'
+  editRecord: 'embedit/editRecord',
+  /**
+   * Sends the access token of the Masterportal login (undefined if logged out).
+   */
+  token: 'embedit/token'
 };
 
 // Events that will be sent by the custom JSONEditor editors
@@ -96,5 +100,9 @@ export const SEND_EVENTS = {
   /**
    * Refreshes a layer source.
    */
-  refreshLayer: 'embedit/refreshLayer'
+  refreshLayer: 'embedit/refreshLayer',
+  /**
+   * Requests the access token of the Masterportal login.
+   */
+  requestToken: 'embedit/requestToken'
 };

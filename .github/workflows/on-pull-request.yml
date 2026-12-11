@@ -14,10 +14,9 @@ jobs:
         with:
           node-version: 26
           cache: npm
-          cache-dependency-path: app/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install dependencies ⏬
-        working-directory: ./app
         run: npm ci
 
       - name: Run typecheck, lint and tests 🧪
@@ -38,10 +37,9 @@ jobs:
         with:
           node-version: 26
           cache: npm
-          cache-dependency-path: backend/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install dependencies ⏬
-        working-directory: ./backend
         run: npm ci
 
       - name: Run typecheck, lint and tests 🧪
@@ -62,10 +60,9 @@ jobs:
         with:
           node-version: 26
           cache: npm
-          cache-dependency-path: backend/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install dependencies ⏬
-        working-directory: ./backend
         run: npm ci
 
       # starts postgis and postgrest via docker compose, see backend/integration

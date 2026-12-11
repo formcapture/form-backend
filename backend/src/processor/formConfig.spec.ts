@@ -961,7 +961,7 @@ describe('FormConfigProcessor', () => {
 
       const processedConfig = formProcessor.postProcessItemConfig([]);
 
-      expect(Object.keys(processedConfig!.properties.relation.properties)).toEqual(['second', 'first']);
+      expect(Object.keys(processedConfig!.properties.relation.properties!)).toEqual(['second', 'first']);
     });
     describe('removes private properties in a postprocessing step', () => {
       it('removes the resolveTable property', () => {
@@ -993,7 +993,7 @@ describe('FormConfigProcessor', () => {
         const formProcessor = new FormConfigProcessor(opts, pgClient, '');
         formProcessor.setFormConfig(formConfig);
         const processedConfig = formProcessor.postProcessItemConfig([]);
-        expect(processedConfig!.properties.foo.resolveTable).toBeUndefined();
+        expect((processedConfig!.properties.foo as Record<string, any>).resolveTable).toBeUndefined();
       });
       it('removes the resolveAsEnum property', () => {
         const formConfig: FormConfigInternal = {
@@ -1015,7 +1015,7 @@ describe('FormConfigProcessor', () => {
         const formProcessor = new FormConfigProcessor(opts, pgClient, '');
         formProcessor.setFormConfig(formConfig);
         const processedConfig = formProcessor.postProcessItemConfig([]);
-        expect(processedConfig!.properties.foo.resolveAsEnum).toBeUndefined();
+        expect((processedConfig!.properties.foo as Record<string, any>).resolveAsEnum).toBeUndefined();
       });
       it('removes the resolveToColumn property', () => {
         const formConfig: FormConfigInternal = {
@@ -1037,7 +1037,7 @@ describe('FormConfigProcessor', () => {
         const formProcessor = new FormConfigProcessor(opts, pgClient, '');
         formProcessor.setFormConfig(formConfig);
         const processedConfig = formProcessor.postProcessItemConfig([]);
-        expect(processedConfig!.properties.foo.resolveToColumn).toBeUndefined();
+        expect((processedConfig!.properties.foo as Record<string, any>).resolveToColumn).toBeUndefined();
       });
       it('removes the properties recursively', () => {
         const formConfig: FormConfigInternal = {
@@ -1064,7 +1064,7 @@ describe('FormConfigProcessor', () => {
         const formProcessor = new FormConfigProcessor(opts, pgClient, '');
         formProcessor.setFormConfig(formConfig);
         const processedConfig = formProcessor.postProcessItemConfig([]);
-        expect(processedConfig!.properties.foo.properties.bar.resolveToColumn).toBeUndefined();
+        expect((processedConfig!.properties.foo as Record<string, any>).properties.bar.resolveToColumn).toBeUndefined();
       });
     });
     it('sets the editable property to true, if user has write access', () => {
@@ -1232,7 +1232,7 @@ describe('FormConfigProcessor', () => {
         const formProcessor = new FormConfigProcessor(opts, pgClient, '');
         formProcessor.setFormConfig(formConfig);
         const processedConfig = formProcessor.postProcessTableConfig([]);
-        expect(processedConfig!.properties.foo.resolveTable).toBeUndefined();
+        expect((processedConfig!.properties.foo as Record<string, any>).resolveTable).toBeUndefined();
       });
       it('removes the resolveAsEnum property', () => {
         const formConfig: FormConfigInternal = {
@@ -1254,7 +1254,7 @@ describe('FormConfigProcessor', () => {
         const formProcessor = new FormConfigProcessor(opts, pgClient, '');
         formProcessor.setFormConfig(formConfig);
         const processedConfig = formProcessor.postProcessTableConfig([]);
-        expect(processedConfig!.properties.foo.resolveAsEnum).toBeUndefined();
+        expect((processedConfig!.properties.foo as Record<string, any>).resolveAsEnum).toBeUndefined();
       });
       it('removes the resolveToColumn property', () => {
         const formConfig: FormConfigInternal = {
@@ -1276,7 +1276,7 @@ describe('FormConfigProcessor', () => {
         const formProcessor = new FormConfigProcessor(opts, pgClient, '');
         formProcessor.setFormConfig(formConfig);
         const processedConfig = formProcessor.postProcessTableConfig([]);
-        expect(processedConfig!.properties.foo.resolveToColumn).toBeUndefined();
+        expect((processedConfig!.properties.foo as Record<string, any>).resolveToColumn).toBeUndefined();
       });
       it('removes the properties recursively', () => {
         const formConfig: FormConfigInternal = {
@@ -1303,7 +1303,7 @@ describe('FormConfigProcessor', () => {
         const formProcessor = new FormConfigProcessor(opts, pgClient, '');
         formProcessor.setFormConfig(formConfig);
         const processedConfig = formProcessor.postProcessTableConfig([]);
-        expect(processedConfig!.properties.foo.properties.bar.resolveToColumn).toBeUndefined();
+        expect((processedConfig!.properties.foo as Record<string, any>).properties.bar.resolveToColumn).toBeUndefined();
       });
     });
     it('sets the editable property to true, if user has write access', () => {

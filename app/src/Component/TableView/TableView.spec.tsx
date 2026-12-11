@@ -43,6 +43,8 @@ describe('<TableView />', () => {
           format: 'geometry'
         }
       },
+      type: 'object',
+      refreshLayersIds: [],
       idColumn: 'id',
       editable: true,
       views: {

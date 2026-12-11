@@ -1,4 +1,6 @@
-import { FormConfiguration, FormProperty } from '../App';
+import type { FormProperty } from 'form-backend/src/types/formConfigPublic';
+
+import { FormConfiguration } from '../App';
 
 import { isGeometryType } from './jsonEditor';
 

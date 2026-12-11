@@ -223,7 +223,7 @@ class FormConfigProcessor {
    * @param userRoles The roles of the current user.
    * @returns The post processed form config.
    */
-  postProcessItemConfig(userRoles: string[]) {
+  postProcessItemConfig(userRoles: string[]): FormConfigPublic | undefined {
     if (!this.#formConfig) {
       return;
     }
@@ -235,8 +235,7 @@ class FormConfigProcessor {
     }
 
     const filteredProperties = this.#filterByIncludedProperties(formConfig, formConfig.includedProperties);
-    postProcessedConfig.properties = this.#postProcessProperties(filteredProperties);
-    return postProcessedConfig;
+    return { ...postProcessedConfig, properties: this.#postProcessProperties(filteredProperties) };
   }
 
   /**
@@ -244,7 +243,7 @@ class FormConfigProcessor {
    * @param userRoles The roles of the current user.
    * @returns The post processed form config.
    */
-  postProcessTableConfig(userRoles: string[]) {
+  postProcessTableConfig(userRoles: string[]): FormConfigPublic | undefined {
     if (!this.#formConfig) {
       return;
     }
@@ -256,17 +255,15 @@ class FormConfigProcessor {
     }
 
     const filteredProperties = this.#filterByIncludedProperties(formConfig, formConfig.includedPropertiesTable);
-    postProcessedConfig.properties = this.#postProcessProperties(filteredProperties);
-
-    return postProcessedConfig;
+    return { ...postProcessedConfig, properties: this.#postProcessProperties(filteredProperties) };
   }
 
   /**
    * Process the form config internal to a form config public.
    * @param userRoles The user roles of the current user.
-   * @returns The form config public.
+   * @returns The form config public without its properties.
    */
-  #postProcessConfig(userRoles: string[]): FormConfigPublic | undefined {
+  #postProcessConfig(userRoles: string[]): Omit<FormConfigPublic, 'properties'> | undefined {
     if (!this.#formConfig) {
       return;
     }
@@ -290,12 +287,12 @@ class FormConfigProcessor {
    * @param properties The properties to process.
    * @returns The post processed properties.
    */
-  #postProcessProperties(properties: FormConfigInternal['properties']) {
+  #postProcessProperties(properties: FormConfigInternal['properties']): Record<string, any> {
     const propsToExclude = ['resolveTable', 'resolveAsEnum', 'resolveToColumn', 'resolveLookup'];
     return Object.keys(properties)
       .reduce((acc, key) => {
         const property = properties[key];
-        const processedProperty: FormConfigPublic['properties'] = Object.keys(property)
+        const processedProperty: Record<string, any> = Object.keys(property)
           .reduce((acc2, prop) => {
             if (propsToExclude.includes(prop)) {
               return {

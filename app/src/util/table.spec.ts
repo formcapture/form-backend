@@ -16,6 +16,8 @@ describe('Table', () => {
           format: 'geometry'
         }
       },
+      type: 'object',
+      refreshLayersIds: [],
       idColumn: 'id',
       editable: true,
       views: {
@@ -40,6 +42,8 @@ describe('Table', () => {
         Name: {},
         Value: {}
       },
+      type: 'object',
+      refreshLayersIds: [],
       idColumn: 'id',
       editable: true,
       views: {

@@ -2,7 +2,7 @@
 
 [![GitHub license](https://img.shields.io/github/license/formcapture/form-backend?style=flat-square)](https://github.com/formcapture/form-backend/blob/main/LICENSE)
 [![Coverage Status](https://img.shields.io/coverallsCoverage/github/formcapture/form-backend?style=flat-square)](https://coveralls.io/github/formcapture/form-backend?branch=main)
-![GitHub action build](https://img.shields.io/github/actions/workflow/status/formcapture/form-backend/on-push-main.yml?branch=main&style=flat-square)
+![GitHub action build](https://img.shields.io/github/actions/workflow/status/formcapture/form-backend/ci.yml?branch=main&style=flat-square)
 
 An Express backend for serving dynamic forms based on custom configurations via a webapp, integrating with PostgREST for data access.
 

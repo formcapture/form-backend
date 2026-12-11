@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 
+import type { FormConfigPublic } from 'form-backend/src/types/formConfigPublic';
 import Keycloak, { KeycloakConfig } from 'keycloak-js';
 
 import Logger from '@terrestris/base-util/dist/Logger';
@@ -21,58 +22,8 @@ import { getFilterFromUrl, getOrderFromUrl } from './util/url';
 
 import './App.css';
 
-export interface EnumValue {
-  title?: string;
-  value?: string | number;
-}
-
-export interface EnumSource {
-  source?: EnumValue[];
-  title?: string;
-  value?: string;
-}
-
-export interface FormItemProperty {
-  type?: 'string';
-  readonly?: boolean;
-}
-
-export interface FormItem {
-  properties?: Record<string, FormItemProperty>;
-  readOnly?: boolean;
-  type?: 'object';
-}
-
-export type FormPropertyFormat = 'integer' | 'character varying' | 'table' | 'location' | 'double precision' |
-  'geometry' | 'geometrySelection' | `geometry.(${string})` | `${string}.geometry` | `${string}.geometry(${string})`;
-
-export interface FormProperty {
-  format?: FormPropertyFormat;
-  type?: 'integer' | 'string' | 'boolean' | 'array' | 'object' | 'number';
-  description?: string;
-  readOnly?: boolean;
-  enumSource?: EnumSource[];
-  items?: FormItem;
-  properties?: FormItem['properties'];
-  title?: string;
-  media?: any;
-}
-
 export interface FormConfiguration {
-  config: {
-    title?: string;
-    description?: string;
-    editable: boolean;
-    idColumn: string;
-    properties: Record<string, FormProperty>;
-    views: {
-      table: boolean;
-      item: boolean;
-    };
-    order: 'asc' | 'desc';
-    orderBy: string;
-    refreshLayersIds?: string[];
-  };
+  config: FormConfigPublic;
   data: {
     count: number;
     data: Record<string, string | number | object>[];

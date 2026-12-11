@@ -62,6 +62,8 @@ const mockData: FormConfiguration = {
       table: true,
       item: true
     },
+    type: 'object',
+    refreshLayersIds: [],
     idColumn: 'id',
     editable: true,
     order: 'asc',

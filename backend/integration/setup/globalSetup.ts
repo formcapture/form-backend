@@ -1,5 +1,7 @@
 import { compose } from './compose';
 
+export { default as teardown } from './globalTeardown';
+
 const POSTGREST_READY_TIMEOUT_MS = 60_000;
 
 const waitForPostgrest = async (url: string) => {
@@ -19,7 +21,7 @@ const waitForPostgrest = async (url: string) => {
 };
 
 /** Starts a fresh database and postgrest for the integration tests. */
-export default async () => {
+export const setup = async () => {
   // start from a clean database, also if a previous run was aborted
   compose('down', '-v', '--remove-orphans');
   compose('up', '-d', '--wait');

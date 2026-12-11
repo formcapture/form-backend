@@ -44,6 +44,8 @@ describe('<ItemView />', () => {
         value: {type: 'integer'},
       },
       editable: true,
+      type: 'object',
+      refreshLayersIds: [],
       idColumn: '1',
       views: {
         table: true,

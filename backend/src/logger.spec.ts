@@ -16,14 +16,14 @@ describe('logger', () => {
   beforeEach(() => {
     output = [];
     // outside of production the console transport writes all levels via console.log
-    jest.spyOn(console, 'log').mockImplementation((line: string) => {
+    vi.spyOn(console, 'log').mockImplementation((line: string) => {
       output.push(line);
     });
     clearLoggerCache();
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('setupLogger', () => {

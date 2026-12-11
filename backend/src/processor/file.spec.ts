@@ -3,12 +3,12 @@ import { FormConfigInternal } from '../types/formConfigInternal';
 
 import FileProcessor, { FileProcessorOpts } from './file';
 
-jest.mock('node:fs/promises');
+vi.mock('node:fs/promises', () => import('../../__mocks__/node:fs/promises.js'));
 
 describe('FileProcessor', () => {
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
   });
 
   it('can be created', () => {

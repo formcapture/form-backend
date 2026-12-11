@@ -15,11 +15,11 @@ import {
   harmonizePublicKey
 } from './keycloak';
 
-jest.mock('jsonwebtoken');
+vi.mock('jsonwebtoken');
 
 describe('Keycloak', () => {
 
-  const fetchMock = jest.fn();
+  const fetchMock = vi.fn();
   global.fetch = fetchMock;
 
   const opts: Opts = {
@@ -58,7 +58,7 @@ describe('Keycloak', () => {
     it('returns the decoded token if token is valid', () => {
       const token = 'foo';
       const decodedTokenMock = { foo: 'bar'};
-      const verifyMock = jest.fn();
+      const verifyMock = vi.fn();
       jwt.verify = verifyMock;
       verifyMock.mockReturnValue(decodedTokenMock);
       const decodedToken = decodeToken(token, opts);
@@ -70,7 +70,7 @@ describe('Keycloak', () => {
     });
     it('returns undefined if token is invalid', () => {
       const token = 'foo';
-      const verifyMock = jest.fn(() => (new Error() as any));
+      const verifyMock = vi.fn(() => (new Error() as any));
       jwt.verify = verifyMock;
       const decodedToken = decodeToken(token, opts);
       expect(decodedToken).toBeUndefined();
@@ -79,26 +79,26 @@ describe('Keycloak', () => {
       const env = process.env;
       process.env = { ...env, LOG_LEVEL: 'debug' };
       const lines: string[] = [];
-      jest.spyOn(console, 'log').mockImplementation((line: string) => {
+      vi.spyOn(console, 'log').mockImplementation((line: string) => {
         lines.push(line);
       });
-      jwt.verify = jest.fn(() => {
+      jwt.verify = vi.fn(() => {
         throw new Error('invalid token');
       });
-      jwt.decode = jest.fn().mockReturnValue({ exp });
+      jwt.decode = vi.fn().mockReturnValue({ exp });
       clearLoggerCache();
 
       try {
         expect(decodeToken('foo', opts)).toBeUndefined();
       } finally {
         process.env = env;
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
       }
 
       expect(lines.join('\n')).not.toContain('(expires');
     });
     it('verifies the issuer against the public keycloak url, not the internal one', () => {
-      const verifyMock = jest.fn();
+      const verifyMock = vi.fn();
       jwt.verify = verifyMock;
       decodeToken('foo', opts);
       expect(verifyMock).toHaveBeenCalledWith('foo', opts.KC_PUBLIC_KEY, {
@@ -113,8 +113,12 @@ describe('Keycloak', () => {
         ...opts,
         KC_PUBLIC_KEY: publicKey.export({ type: 'spki', format: 'pem' }).toString()
       };
-      const { sign, verify } = jest.requireActual('jsonwebtoken');
-      const signToken = (iss: string, algorithm = 'RS256', expiresIn: number | string = '5m') => sign(
+      // untyped like jest.requireActual before: the tests also sign with invalid algorithms and expiries
+      let realJwt: any;
+      beforeAll(async () => {
+        realJwt = await vi.importActual('jsonwebtoken');
+      });
+      const signToken = (iss: string, algorithm = 'RS256', expiresIn: number | string = '5m') => realJwt.sign(
         // eslint-disable-next-line camelcase
         { resource_access: { foo: { roles: ['editor'] } } },
         privateKey,
@@ -122,7 +126,7 @@ describe('Keycloak', () => {
       );
 
       beforeEach(() => {
-        jwt.verify = verify;
+        jwt.verify = realJwt.verify;
       });
 
       it('accepts a token issued by the public keycloak url', () => {
@@ -142,12 +146,12 @@ describe('Keycloak', () => {
         expect(decodedToken).toBeUndefined();
       });
       it('logs the reason and the expected and actual issuer on debug level', () => {
-        jwt.decode = jest.requireActual('jsonwebtoken').decode;
+        jwt.decode = realJwt.decode;
         // replaced as a whole, assigning undefined to an env var would set the string "undefined"
         const env = process.env;
         process.env = { ...env, LOG_LEVEL: 'debug' };
         const lines: string[] = [];
-        jest.spyOn(console, 'log').mockImplementation((line: string) => {
+        vi.spyOn(console, 'log').mockImplementation((line: string) => {
           lines.push(line);
         });
         clearLoggerCache();
@@ -156,7 +160,7 @@ describe('Keycloak', () => {
           decodeToken(signToken('http://foo/auth/realms/foo'), realOpts);
         } finally {
           process.env = env;
-          jest.restoreAllMocks();
+          vi.restoreAllMocks();
         }
 
         const output = lines.join('\n');
@@ -195,7 +199,7 @@ describe('Keycloak', () => {
       process.env = { ...env, LOG_LEVEL: 'debug' };
       const authorization = 'untrusted-secret-value';
       const lines: string[] = [];
-      jest.spyOn(console, 'log').mockImplementation((line: string) => {
+      vi.spyOn(console, 'log').mockImplementation((line: string) => {
         lines.push(line);
       });
       clearLoggerCache();
@@ -204,7 +208,7 @@ describe('Keycloak', () => {
         expect(getTokenFromHeader(authorization)).toBeUndefined();
       } finally {
         process.env = env;
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
       }
 
       expect(lines.join('\n')).not.toContain(authorization);
@@ -241,12 +245,12 @@ describe('Keycloak', () => {
     });
 
     afterEach(() => {
-      jest.restoreAllMocks();
+      vi.restoreAllMocks();
     });
 
     it('caches the token until shortly before it expires', async () => {
       const now = 1_000_000;
-      const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(now);
+      const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(now);
       fetchMock.mockResolvedValueOnce(tokenResponse('first', 60)).mockResolvedValueOnce(tokenResponse('second', 60));
 
       expect(await getPostgrestJwt(opts)).toBe('first');
@@ -307,7 +311,7 @@ describe('Keycloak', () => {
       expect(await getPostgrestJwt(opts)).toBeUndefined();
     });
     it('decodes the token without verification for logging if log level is debug', async () => {
-      const decodeMock = jest.fn().mockReturnValue({});
+      const decodeMock = vi.fn().mockReturnValue({});
       jwt.decode = decodeMock;
       fetchMock.mockReturnValue({
         ok: true,
@@ -316,7 +320,7 @@ describe('Keycloak', () => {
       });
       const env = process.env;
       process.env = { ...env, LOG_LEVEL: 'debug' };
-      jest.spyOn(console, 'log').mockImplementation(() => undefined);
+      vi.spyOn(console, 'log').mockImplementation(() => undefined);
 
       try {
         const postgrestJwt = await getPostgrestJwt(opts);
@@ -325,11 +329,11 @@ describe('Keycloak', () => {
         expect(postgrestJwt).toBe('foo');
       } finally {
         process.env = env;
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
       }
     });
     it('does not decode the token if log level is not debug', async () => {
-      const decodeMock = jest.fn();
+      const decodeMock = vi.fn();
       jwt.decode = decodeMock;
       fetchMock.mockReturnValue({
         ok: true,
@@ -350,7 +354,7 @@ describe('Keycloak', () => {
       const html = '<html><body>502 Bad Gateway</body></html>' + ' '.repeat(5000);
       fetchMock.mockResolvedValue({ ok: false, status: 502, text: async () => html });
       const lines: string[] = [];
-      jest.spyOn(console, 'log').mockImplementation((line: string) => {
+      vi.spyOn(console, 'log').mockImplementation((line: string) => {
         lines.push(line);
       });
       clearLoggerCache();
@@ -358,7 +362,7 @@ describe('Keycloak', () => {
       try {
         expect(await getPostgrestJwt(opts)).toBeUndefined();
       } finally {
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
       }
 
       const errorLines = lines.filter(line => line.includes(' ERROR: '));
@@ -370,14 +374,14 @@ describe('Keycloak', () => {
     it('rethrows network errors', async () => {
       const error = new Error('fetch failed', { cause: new Error('getaddrinfo ENOTFOUND keycloak') });
       fetchMock.mockRejectedValue(error);
-      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
-      jest.spyOn(console, 'log').mockImplementation(() => undefined);
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.spyOn(console, 'log').mockImplementation(() => undefined);
 
       try {
         await expect(getPostgrestJwt(opts)).rejects.toBe(error);
       } finally {
         errorSpy.mockRestore();
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
       }
     });
   });

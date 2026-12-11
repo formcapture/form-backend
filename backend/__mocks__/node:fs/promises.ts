@@ -1,9 +1,9 @@
-export const mkdir = jest.fn();
-export const readdir = jest.fn();
-export const stat = jest.fn();
-export const unlink = jest.fn();
-export const writeFile = jest.fn();
-export const readFile = jest.fn();
+export const mkdir = vi.fn();
+export const readdir = vi.fn();
+export const stat = vi.fn();
+export const unlink = vi.fn();
+export const writeFile = vi.fn();
+export const readFile = vi.fn();
 
 export default {
   mkdir,

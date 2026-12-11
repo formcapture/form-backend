@@ -7,7 +7,7 @@ import { FormConfigRequest } from '../types/formConfigRequest';
 
 import { formConfigLoader } from './formConfigLoader';
 
-jest.mock('node:fs/promises');
+vi.mock('node:fs/promises', () => import('../../__mocks__/node:fs/promises.js'));
 
 describe('formConfigLoader', () => {
   const configLoader = formConfigLoader({ formConfigsDir: 'formConfigs' });
@@ -41,7 +41,7 @@ describe('formConfigLoader', () => {
       params: {}
     } as unknown as Request;
 
-    const next = jest.fn();
+    const next = vi.fn();
 
     await configLoader(req, {} as any, next);
 
@@ -53,7 +53,7 @@ describe('formConfigLoader', () => {
     } as unknown as Request;
 
     readdir.mockResolvedValue(['foo.json']);
-    const next = jest.fn();
+    const next = vi.fn();
 
     await configLoader(req, {} as any, next);
 

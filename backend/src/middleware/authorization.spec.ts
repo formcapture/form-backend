@@ -7,10 +7,10 @@ import {
   userRolesLoader as userRolesLoaderCreator
 } from './authorization';
 
-const getTokenFromHeaderMock = jest.fn();
-const decodeTokenMock = jest.fn();
-const getRolesFromTokenMock = jest.fn();
-jest.mock('../keycloak/keycloak', () => {
+const getTokenFromHeaderMock = vi.fn();
+const decodeTokenMock = vi.fn();
+const getRolesFromTokenMock = vi.fn();
+vi.mock('../keycloak/keycloak', () => {
   return {
     getTokenFromHeader: (header: any) => getTokenFromHeaderMock(header),
     decodeToken: () => decodeTokenMock(),
@@ -59,7 +59,7 @@ describe('Authorization Middleware', () => {
       getTokenFromHeaderMock.mockReturnValue('invalid');
       decodeTokenMock.mockReturnValue(undefined);
       getRolesFromTokenMock.mockReturnValue([]);
-      const next = jest.fn();
+      const next = vi.fn();
       userRolesLoaderCreator({ opts: {} as Opts })(req, {} as any, next);
       return { req, next };
     };
@@ -73,7 +73,7 @@ describe('Authorization Middleware', () => {
     it('can still read public forms', () => {
       const { req } = loadRolesForInvalidToken();
       req.formConfig = { access: { read: true } } as FormConfigRequest['formConfig'];
-      const next = jest.fn();
+      const next = vi.fn();
       authorizationCreator({ opts: {} as Opts, requiredPermissions: ['readForm'] })(req, {} as any, next);
       expect(next).toHaveBeenCalledWith();
     });
@@ -81,7 +81,7 @@ describe('Authorization Middleware', () => {
     it('cannot write protected forms', () => {
       const { req } = loadRolesForInvalidToken();
       req.formConfig = { access: { read: true, write: ['editor'] } } as FormConfigRequest['formConfig'];
-      const next = jest.fn();
+      const next = vi.fn();
       authorizationCreator({ opts: {} as Opts, requiredPermissions: ['writeForm'] })(req, {} as any, next);
       expect(next).toHaveBeenCalledWith(expect.objectContaining({ status: 401 }));
     });
@@ -101,7 +101,7 @@ describe('Authorization Middleware', () => {
           }
         }
       } as FormConfigRequest;
-      const nextMock = jest.fn();
+      const nextMock = vi.fn();
       authorization(req, {} as any, nextMock);
 
       expect(nextMock).toHaveBeenCalled();
@@ -120,7 +120,7 @@ describe('Authorization Middleware', () => {
           }
         }
       } as FormConfigRequest;
-      const nextMock = jest.fn();
+      const nextMock = vi.fn();
       authorization(req, {} as any, nextMock);
 
       expect(nextMock).toHaveBeenCalled();
@@ -139,7 +139,7 @@ describe('Authorization Middleware', () => {
           }
         }
       } as FormConfigRequest;
-      const nextMock = jest.fn();
+      const nextMock = vi.fn();
       authorization(req, {} as any, nextMock);
 
       expect(nextMock).toHaveBeenCalled();
@@ -158,7 +158,7 @@ describe('Authorization Middleware', () => {
           }
         }
       } as FormConfigRequest;
-      const nextMock = jest.fn();
+      const nextMock = vi.fn();
       authorization(req, {} as any, nextMock);
 
       expect(nextMock).toHaveBeenCalled();
@@ -177,7 +177,7 @@ describe('Authorization Middleware', () => {
           }
         }
       } as FormConfigRequest;
-      const nextMock = jest.fn();
+      const nextMock = vi.fn();
       authorization(req, {} as any, nextMock);
 
       expect(nextMock).toHaveBeenCalled();
@@ -196,7 +196,7 @@ describe('Authorization Middleware', () => {
           }
         }
       } as FormConfigRequest;
-      const nextMock = jest.fn();
+      const nextMock = vi.fn();
       authorization(req, {} as any, nextMock);
 
       expect(nextMock).toHaveBeenCalled();
@@ -215,7 +215,7 @@ describe('Authorization Middleware', () => {
           }
         }
       } as FormConfigRequest;
-      const nextMock = jest.fn();
+      const nextMock = vi.fn();
       authorization(req, {} as any, nextMock);
 
       expect(nextMock).toHaveBeenCalled();
@@ -234,7 +234,7 @@ describe('Authorization Middleware', () => {
           }
         }
       } as FormConfigRequest;
-      const nextMock = jest.fn();
+      const nextMock = vi.fn();
       authorization(req, {} as any, nextMock);
 
       expect(nextMock).toHaveBeenCalled();
@@ -246,7 +246,7 @@ describe('Authorization Middleware', () => {
         requiredPermissions: ['unknown' as Permission]
       });
       const req = { userRoles: ['foo'], formConfig: {}, params: { formId: 'bar' } } as unknown as FormConfigRequest;
-      const nextMock = jest.fn();
+      const nextMock = vi.fn();
       authorization(req, {} as any, nextMock);
 
       expect(nextMock).toHaveBeenCalledWith(expect.objectContaining({ name: 'AuthenticationError' }));
@@ -258,7 +258,7 @@ describe('Authorization Middleware', () => {
       getTokenFromHeaderMock.mockImplementationOnce(() => {
         throw new Error('foo');
       });
-      const nextMock = jest.fn();
+      const nextMock = vi.fn();
       userRolesLoader({ headers: {} } as FormConfigRequest, {} as any, nextMock);
 
       expect(nextMock).toHaveBeenCalledWith(expect.objectContaining({

@@ -5,8 +5,8 @@ import { FormRequestError } from './GenericRequestError';
 
 const createResponseMock = () => {
   const res = {
-    status: jest.fn(),
-    json: jest.fn()
+    status: vi.fn(),
+    json: vi.fn()
   };
   res.status.mockReturnValue(res);
   return res;
@@ -21,7 +21,7 @@ describe('errorMiddleware', () => {
 
   it('responds with the status and extra of a generic request error', () => {
     const res = createResponseMock();
-    const next = jest.fn();
+    const next = vi.fn();
     const err = new FormRequestError('foo', 404, { detailedMessage: 'bar' });
 
     errorMiddleware(err, {} as Request, res as unknown as Response, next);
@@ -42,7 +42,7 @@ describe('errorMiddleware', () => {
     const res = createResponseMock();
     const err = new FormRequestError('foo', 0, undefined as any);
 
-    errorMiddleware(err, {} as Request, res as unknown as Response, jest.fn());
+    errorMiddleware(err, {} as Request, res as unknown as Response, vi.fn());
 
     expect(res.status).toHaveBeenCalledWith(500);
     expect(res.json.mock.calls[0][0].extra).toEqual({});
@@ -53,7 +53,7 @@ describe('errorMiddleware', () => {
     const err = new Error('foo');
     err.name = '';
 
-    errorMiddleware(err, {} as Request, res as unknown as Response, jest.fn());
+    errorMiddleware(err, {} as Request, res as unknown as Response, vi.fn());
 
     expect(res.status).toHaveBeenCalledWith(500);
     const body = res.json.mock.calls[0][0];
@@ -66,7 +66,7 @@ describe('errorMiddleware', () => {
     process.env.NODE_ENV = 'production';
     const res = createResponseMock();
 
-    errorMiddleware(new Error('secret'), {} as Request, res as unknown as Response, jest.fn());
+    errorMiddleware(new Error('secret'), {} as Request, res as unknown as Response, vi.fn());
 
     const body = res.json.mock.calls[0][0];
     expect(body.message).toEqual('Internal Server Error');

@@ -8,9 +8,9 @@ import { Relationship } from '../types/relationship';
 
 import FormConfigProcessor from './formConfig';
 
-const fetchMock = jest.fn();
+const fetchMock = vi.fn();
 global.fetch = fetchMock;
-jest.mock('@supabase/postgrest-js');
+vi.mock('@supabase/postgrest-js');
 
 const createFetchResponse = (data: any, success: boolean = true) => {
   return {
@@ -262,14 +262,14 @@ describe('FormConfigProcessor', () => {
 
       beforeEach(() => {
         lines = [];
-        jest.spyOn(console, 'log').mockImplementation((line: string) => {
+        vi.spyOn(console, 'log').mockImplementation((line: string) => {
           lines.push(line);
         });
         clearLoggerCache();
       });
 
       afterEach(() => {
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
       });
 
       const createProcessor = () => new FormConfigProcessor(
@@ -789,11 +789,11 @@ describe('FormConfigProcessor', () => {
           status: 200
         };
 
-        const fromMock = jest.fn();
+        const fromMock = vi.fn();
         pgClient.from = fromMock;
         const pgBuilder = new PostgrestQueryBuilder(new URL('http://example.com'), {});
         fromMock.mockReturnValue(pgBuilder);
-        const selectMock = jest.fn();
+        const selectMock = vi.fn();
         pgBuilder.select = selectMock;
         selectMock.mockResolvedValue(pgClientMockResponse);
 
@@ -881,11 +881,11 @@ describe('FormConfigProcessor', () => {
         status: 200
       };
 
-      const fromMock = jest.fn();
+      const fromMock = vi.fn();
       pgClient.from = fromMock;
       const pgBuilder = new PostgrestQueryBuilder(new URL('http://example.com'), {});
       fromMock.mockReturnValue(pgBuilder);
-      const selectMock = jest.fn();
+      const selectMock = vi.fn();
       pgBuilder.select = selectMock;
       selectMock.mockResolvedValue(pgClientMockResponse);
 

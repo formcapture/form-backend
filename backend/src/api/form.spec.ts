@@ -1,27 +1,32 @@
+import type { Mock } from 'vitest';
+
 import { authorization, userRolesLoader } from '../middleware/authorization';
 import { Opts } from '../types/opts';
 
 import createFormRouter from './form';
 
-const authorizationCheckerMock = jest.fn();
-const userRolesLoaderMock = jest.fn();
-jest.mock('../middleware/authorization', () => ({
-  authorization: jest.fn(() => authorizationCheckerMock),
-  userRolesLoader: jest.fn(() => userRolesLoaderMock)
+const authorizationCheckerMock = vi.fn();
+const userRolesLoaderMock = vi.fn();
+vi.mock('../middleware/authorization', () => ({
+  authorization: vi.fn(() => authorizationCheckerMock),
+  userRolesLoader: vi.fn(() => userRolesLoaderMock)
 }));
 
-const serviceMock: Record<string, jest.Mock> = {
-  getForm: jest.fn(),
-  getEmptyForm: jest.fn(),
-  getFormItem: jest.fn(),
-  createFormItem: jest.fn(),
-  updateFormItem: jest.fn(),
-  deleteFormItem: jest.fn(),
-  getFile: jest.fn()
+const serviceMock: Record<string, Mock> = {
+  getForm: vi.fn(),
+  getEmptyForm: vi.fn(),
+  getFormItem: vi.fn(),
+  createFormItem: vi.fn(),
+  updateFormItem: vi.fn(),
+  deleteFormItem: vi.fn(),
+  getFile: vi.fn()
 };
-jest.mock('../service/form', () => ({
+vi.mock('../service/form', () => ({
   __esModule: true,
-  default: jest.fn().mockImplementation(() => serviceMock)
+  // a constructor: vitest only calls function implementations with new
+  default: vi.fn(function () {
+    return serviceMock;
+  })
 }));
 
 describe('FormApi', () => {
@@ -37,14 +42,14 @@ describe('FormApi', () => {
       ['delete', '/:formId/item/:itemId', ['writeForm'], 'deleteFormItem'],
       ['get', '/files/:formId/*fileIdentifier', ['readForm', 'itemView'], 'getFile']
     ])('%s %s loads roles, checks %p and calls %s', (method, path, permissions, serviceMethod) => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
       const router = createFormRouter(opts);
       const route = router.stack.find(
         (s) => s.route?.path === path && s.route?.stack[0].method === method
       )!.route!;
       const req = {} as any;
       const res = {} as any;
-      const next = jest.fn();
+      const next = vi.fn();
 
       route.stack[1].handle(req, res, next);
       expect(userRolesLoaderMock).toHaveBeenCalledWith(req, res, next);

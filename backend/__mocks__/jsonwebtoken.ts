@@ -1,4 +1,4 @@
 export default {
-  verify: jest.fn(),
-  decode: jest.fn()
+  verify: vi.fn(),
+  decode: vi.fn()
 };

@@ -9,22 +9,22 @@ import { Relationship } from '../types/relationship';
 import DataProcessor from './data';
 import FileProcessor, { FileProcessorOpts } from './file';
 
-jest.mock('@supabase/postgrest-js');
+vi.mock('@supabase/postgrest-js');
 
-const mockLogger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
-jest.mock('../logger', () => ({
-  ...jest.requireActual('../logger'),
+const mockLogger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+vi.mock('../logger', async () => ({
+  ...(await vi.importActual<typeof import('../logger')>('../logger')),
   setupLogger: () => mockLogger
 }));
 
-const validateFileFieldsMock = jest.fn();
-const createFilesMock = jest.fn();
-const deleteFilesMock = jest.fn();
-const getFilesFromItemMock = jest.fn();
-const getEmptyFileFieldsMock = jest.fn();
-const getItemWithoutFilesMock = jest.fn();
+const validateFileFieldsMock = vi.fn();
+const createFilesMock = vi.fn();
+const deleteFilesMock = vi.fn();
+const getFilesFromItemMock = vi.fn();
+const getEmptyFileFieldsMock = vi.fn();
+const getItemWithoutFilesMock = vi.fn();
 
-const createFileProcessorMock = jest.fn(() => {
+const createFileProcessorMock = vi.fn(() => {
   return {
     validateFileFields: validateFileFieldsMock,
     createFiles: createFilesMock,
@@ -40,16 +40,16 @@ const createQueryStub = (response: any) => {
     then: (resolve: any, reject: any) => Promise.resolve(response).then(resolve, reject)
   };
   ['order', 'range', 'eq', 'neq', 'gt', 'lt', 'ilike'].forEach((method) => {
-    query[method] = jest.fn(() => query);
+    query[method] = vi.fn(() => query);
   });
   return query;
 };
 
 const createPgClientStub = (query: any) => {
-  const select = jest.fn(() => query);
-  const update = jest.fn(() => query);
-  const from = jest.fn(() => ({ select, update }));
-  const schema = jest.fn(() => ({ from }));
+  const select = vi.fn(() => query);
+  const update = vi.fn(() => query);
+  const from = vi.fn(() => ({ select, update }));
+  const schema = vi.fn(() => ({ from }));
   const pgClient = { schemaName: 'public', schema } as unknown as PostgrestClient<any, any, any>;
   return { pgClient, schema, from, select, update };
 };
@@ -57,7 +57,7 @@ const createPgClientStub = (query: any) => {
 describe('DataProcessor', () => {
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('can be created', () => {
@@ -186,11 +186,11 @@ describe('DataProcessor', () => {
         data: [{ id: '1' }]
       };
 
-      const fromMock = jest.fn();
+      const fromMock = vi.fn();
       pgClient.from = fromMock;
       const pgBuilder = new PostgrestQueryBuilder(new URL('http://example.com'), {});
       fromMock.mockReturnValue(pgBuilder);
-      const insertMock = jest.fn(() => ({ select: () => pgClientMockResponse }));
+      const insertMock = vi.fn(() => ({ select: () => pgClientMockResponse }));
       pgBuilder.insert = insertMock as any;
       const fileProcessorMock = createFileProcessorMock() as unknown as FileProcessor;
       getFilesFromItemMock.mockReturnValue({});
@@ -221,11 +221,11 @@ describe('DataProcessor', () => {
         status: 404
       };
 
-      const fromMock = jest.fn();
+      const fromMock = vi.fn();
       pgClient.from = fromMock;
       const pgBuilder = new PostgrestQueryBuilder(new URL('http://example.com'), {});
       fromMock.mockReturnValue(pgBuilder);
-      const insertMock = jest.fn(() => ({ select: () => pgClientMockResponse }));
+      const insertMock = vi.fn(() => ({ select: () => pgClientMockResponse }));
       pgBuilder.insert = insertMock as any;
       const fileProcessorMock = createFileProcessorMock() as unknown as FileProcessor;
       getFilesFromItemMock.mockReturnValue({});
@@ -256,11 +256,11 @@ describe('DataProcessor', () => {
         data: [{ id: '1' }]
       };
 
-      const fromMock = jest.fn();
+      const fromMock = vi.fn();
       pgClient.from = fromMock;
       const pgBuilder = new PostgrestQueryBuilder(new URL('http://example.com'), {});
       fromMock.mockReturnValue(pgBuilder);
-      const insertMock = jest.fn(() => ({ select: () => pgClientMockResponse }));
+      const insertMock = vi.fn(() => ({ select: () => pgClientMockResponse }));
       pgBuilder.insert = insertMock as any;
 
       const fileProcessorMock = createFileProcessorMock() as unknown as FileProcessor;
@@ -295,11 +295,11 @@ describe('DataProcessor', () => {
         data: [{ id: '1' }]
       };
 
-      const fromMock = jest.fn();
+      const fromMock = vi.fn();
       pgClient.from = fromMock;
       const pgBuilder = new PostgrestQueryBuilder(new URL('http://example.com'), {});
       fromMock.mockReturnValue(pgBuilder);
-      const insertMock = jest.fn(() => ({ select: () => pgClientMockResponse }));
+      const insertMock = vi.fn(() => ({ select: () => pgClientMockResponse }));
       pgBuilder.insert = insertMock as any;
       const fileProcessorMock = createFileProcessorMock() as unknown as FileProcessor;
 
@@ -329,13 +329,13 @@ describe('DataProcessor', () => {
         status: 204
       };
 
-      const fromMock = jest.fn();
+      const fromMock = vi.fn();
       pgClient.from = fromMock;
-      const eqMock = jest.fn(() => pgClientMockResponse);
-      const pgFilterBuilderMock = jest.fn(() => ({ eq: eqMock }));
+      const eqMock = vi.fn(() => pgClientMockResponse);
+      const pgFilterBuilderMock = vi.fn(() => ({ eq: eqMock }));
       const pgBuilder = new PostgrestQueryBuilder(new URL('http://example.com'), {});
       fromMock.mockReturnValue(pgBuilder);
-      const deleteMock = jest.fn(() => pgFilterBuilderMock());
+      const deleteMock = vi.fn(() => pgFilterBuilderMock());
       pgBuilder.delete = deleteMock as any;
       const fileProcessorMock = createFileProcessorMock() as unknown as FileProcessor;
 
@@ -356,13 +356,13 @@ describe('DataProcessor', () => {
         status: 404
       };
 
-      const fromMock = jest.fn();
+      const fromMock = vi.fn();
       pgClient.from = fromMock;
-      const eqMock = jest.fn(() => pgClientMockResponse);
-      const pgFilterBuilderMock = jest.fn(() => ({ eq: eqMock }));
+      const eqMock = vi.fn(() => pgClientMockResponse);
+      const pgFilterBuilderMock = vi.fn(() => ({ eq: eqMock }));
       const pgBuilder = new PostgrestQueryBuilder(new URL('http://example.com'), {});
       fromMock.mockReturnValue(pgBuilder);
-      const deleteMock = jest.fn(() => pgFilterBuilderMock());
+      const deleteMock = vi.fn(() => pgFilterBuilderMock());
       pgBuilder.delete = deleteMock as any;
       const fileProcessorMock = createFileProcessorMock() as unknown as FileProcessor;
 
@@ -383,13 +383,13 @@ describe('DataProcessor', () => {
         status: 404
       };
 
-      const fromMock = jest.fn();
+      const fromMock = vi.fn();
       pgClient.from = fromMock;
-      const eqMock = jest.fn(() => pgClientMockResponse);
-      const pgFilterBuilderMock = jest.fn(() => ({ eq: eqMock }));
+      const eqMock = vi.fn(() => pgClientMockResponse);
+      const pgFilterBuilderMock = vi.fn(() => ({ eq: eqMock }));
       const pgBuilder = new PostgrestQueryBuilder(new URL('http://example.com'), {});
       fromMock.mockReturnValue(pgBuilder);
-      const deleteMock = jest.fn(() => pgFilterBuilderMock());
+      const deleteMock = vi.fn(() => pgFilterBuilderMock());
       pgBuilder.delete = deleteMock as any;
       const fileProcessorMock = createFileProcessorMock() as unknown as FileProcessor;
 
@@ -497,7 +497,7 @@ describe('DataProcessor', () => {
       const fileProcessor = {} as FileProcessor;
       const dataProcessor = new DataProcessor({ pgClient, formId: '', opts: {} as Opts }, fileProcessor);
 
-      const createItemDataSpy = jest
+      const createItemDataSpy = vi
         .spyOn(dataProcessor, 'createItemData')
         .mockResolvedValue({ success: true, id: '1' });
 
@@ -523,7 +523,7 @@ describe('DataProcessor', () => {
       const fileProcessor = {} as FileProcessor;
       const dataProcessor = new DataProcessor({ pgClient, formId: '', opts: {} as Opts }, fileProcessor);
 
-      const updateItemDataSpy = jest
+      const updateItemDataSpy = vi
         .spyOn(dataProcessor, 'updateItemData')
         .mockResolvedValue({ success: true, id: '1' });
 
@@ -549,7 +549,7 @@ describe('DataProcessor', () => {
       const fileProcessor = {} as FileProcessor;
       const dataProcessor = new DataProcessor({ pgClient, formId: '', opts: {} as Opts }, fileProcessor);
 
-      const deleteItemDataSpy = jest
+      const deleteItemDataSpy = vi
         .spyOn(dataProcessor, 'deleteItemData')
         .mockResolvedValue({ success: true, id: '1' });
 
@@ -598,14 +598,14 @@ describe('DataProcessor', () => {
         const fileProcessor = {} as FileProcessor;
         const dataProcessor = new DataProcessor({ pgClient, formId: '', opts: {} as Opts }, fileProcessor);
 
-        const createItemDataSpy = jest
+        const createItemDataSpy = vi
           .spyOn(dataProcessor, 'createItemData')
           .mockResolvedValue({ success: true, id: '1' });
 
-        jest.spyOn(dataProcessor, 'getItemData')
+        vi.spyOn(dataProcessor, 'getItemData')
           .mockResolvedValue({ data: [{ id: 'a', value: 'baz' }] });
 
-        const handleDataSpy = jest.spyOn(dataProcessor, 'handleData');
+        const handleDataSpy = vi.spyOn(dataProcessor, 'handleData');
 
         await dataProcessor.handleData(item, formConfig, DbAction.CREATE);
 
@@ -651,18 +651,18 @@ describe('DataProcessor', () => {
         const fileProcessor = {} as FileProcessor;
         const dataProcessor = new DataProcessor({ pgClient, formId: '', opts: {} as Opts }, fileProcessor);
 
-        jest
+        vi
           .spyOn(dataProcessor, 'createItemData')
           .mockResolvedValue({ success: true, id: '1' });
 
-        jest
+        vi
           .spyOn(dataProcessor, 'updateItemData')
           .mockResolvedValue({ success: true, id: 'a' });
 
-        jest.spyOn(dataProcessor, 'getItemData')
+        vi.spyOn(dataProcessor, 'getItemData')
           .mockResolvedValue({ data: [{ id: 'a', value: 'faz' }] });
 
-        const handleDataSpy = jest.spyOn(dataProcessor, 'handleData');
+        const handleDataSpy = vi.spyOn(dataProcessor, 'handleData');
 
         await dataProcessor.handleData(item, formConfig, DbAction.CREATE);
 
@@ -710,14 +710,14 @@ describe('DataProcessor', () => {
         const fileProcessor = {} as FileProcessor;
         const dataProcessor = new DataProcessor({ pgClient, formId: '', opts: {} as Opts }, fileProcessor);
 
-        jest
+        vi
           .spyOn(dataProcessor, 'createItemData')
           .mockResolvedValue({ success: true, id: '1' });
 
-        jest.spyOn(dataProcessor, 'getItemData')
+        vi.spyOn(dataProcessor, 'getItemData')
           .mockResolvedValue({ data: [] });
 
-        const handleDataSpy = jest.spyOn(dataProcessor, 'handleData');
+        const handleDataSpy = vi.spyOn(dataProcessor, 'handleData');
 
         await dataProcessor.handleData(item, formConfig, DbAction.CREATE);
 
@@ -767,14 +767,14 @@ describe('DataProcessor', () => {
         const fileProcessor = {} as FileProcessor;
         const dataProcessor = new DataProcessor({ pgClient, formId: '', opts: {} as Opts }, fileProcessor);
 
-        const createItemDataSpy = jest
+        const createItemDataSpy = vi
           .spyOn(dataProcessor, 'createItemData')
           .mockResolvedValue({ success: true, id: '1' });
 
-        jest.spyOn(dataProcessor, 'getItemData')
+        vi.spyOn(dataProcessor, 'getItemData')
           .mockResolvedValue({ data: [{ id: 'a', value: 'baz' }] });
 
-        const handleDataSpy = jest.spyOn(dataProcessor, 'handleData');
+        const handleDataSpy = vi.spyOn(dataProcessor, 'handleData');
 
         await dataProcessor.handleData(item, formConfig, DbAction.CREATE);
 
@@ -820,18 +820,18 @@ describe('DataProcessor', () => {
         const fileProcessor = {} as FileProcessor;
         const dataProcessor = new DataProcessor({ pgClient, formId: '', opts: {} as Opts }, fileProcessor);
 
-        jest
+        vi
           .spyOn(dataProcessor, 'createItemData')
           .mockResolvedValue({ success: true, id: '1' });
 
-        jest
+        vi
           .spyOn(dataProcessor, 'updateItemData')
           .mockResolvedValue({ success: true, id: 'a' });
 
-        jest.spyOn(dataProcessor, 'getItemData')
+        vi.spyOn(dataProcessor, 'getItemData')
           .mockResolvedValue({ data: [{ id: 'a', value: 'faz' }] });
 
-        const handleDataSpy = jest.spyOn(dataProcessor, 'handleData');
+        const handleDataSpy = vi.spyOn(dataProcessor, 'handleData');
 
         await dataProcessor.handleData(item, formConfig, DbAction.CREATE);
 
@@ -879,14 +879,14 @@ describe('DataProcessor', () => {
         const fileProcessor = {} as FileProcessor;
         const dataProcessor = new DataProcessor({ pgClient, formId: '', opts: {} as Opts }, fileProcessor);
 
-        jest
+        vi
           .spyOn(dataProcessor, 'createItemData')
           .mockResolvedValue({ success: true, id: '1' });
 
-        jest.spyOn(dataProcessor, 'getItemData')
+        vi.spyOn(dataProcessor, 'getItemData')
           .mockResolvedValue({ data: [] });
 
-        const handleDataSpy = jest.spyOn(dataProcessor, 'handleData');
+        const handleDataSpy = vi.spyOn(dataProcessor, 'handleData');
 
         await dataProcessor.handleData(item, formConfig, DbAction.CREATE);
 
@@ -939,14 +939,14 @@ describe('DataProcessor', () => {
         const fileProcessor = {} as FileProcessor;
         const dataProcessor = new DataProcessor({ pgClient, formId: '', opts: {} as Opts }, fileProcessor);
 
-        jest
+        vi
           .spyOn(dataProcessor, 'createItemData')
           .mockResolvedValue({ success: true, id: '1' });
 
-        jest.spyOn(dataProcessor, 'getItemData')
+        vi.spyOn(dataProcessor, 'getItemData')
           .mockResolvedValue({ data: [{ bar: [{ id: 'a', value: 'baz' }] }] });
 
-        const handleDataSpy = jest.spyOn(dataProcessor, 'handleData');
+        const handleDataSpy = vi.spyOn(dataProcessor, 'handleData');
 
         await dataProcessor.handleData(item, formConfig, DbAction.CREATE);
 
@@ -994,18 +994,18 @@ describe('DataProcessor', () => {
         const fileProcessor = {} as FileProcessor;
         const dataProcessor = new DataProcessor({ pgClient, formId: '', opts: {} as Opts }, fileProcessor);
 
-        jest
+        vi
           .spyOn(dataProcessor, 'createItemData')
           .mockResolvedValue({ success: true, id: '1' });
 
-        jest
+        vi
           .spyOn(dataProcessor, 'updateItemData')
           .mockResolvedValue({ success: true, id: 'a' });
 
-        jest.spyOn(dataProcessor, 'getItemData')
+        vi.spyOn(dataProcessor, 'getItemData')
           .mockResolvedValue({ data: [{ bar: [{ id: 'a', value: 'faz' }] }] });
 
-        const handleDataSpy = jest.spyOn(dataProcessor, 'handleData');
+        const handleDataSpy = vi.spyOn(dataProcessor, 'handleData');
 
         await dataProcessor.handleData(item, formConfig, DbAction.CREATE);
 
@@ -1056,14 +1056,14 @@ describe('DataProcessor', () => {
         const fileProcessor = {} as FileProcessor;
         const dataProcessor = new DataProcessor({ pgClient, formId: '', opts: {} as Opts }, fileProcessor);
 
-        jest
+        vi
           .spyOn(dataProcessor, 'createItemData')
           .mockResolvedValue({ success: true, id: '1' });
 
-        jest.spyOn(dataProcessor, 'getItemData')
+        vi.spyOn(dataProcessor, 'getItemData')
           .mockResolvedValue({ data: [{ bar: [] }] });
 
-        const handleDataSpy = jest.spyOn(dataProcessor, 'handleData');
+        const handleDataSpy = vi.spyOn(dataProcessor, 'handleData');
 
         await dataProcessor.handleData(item, formConfig, DbAction.CREATE);
 
@@ -1120,14 +1120,14 @@ describe('DataProcessor', () => {
         const fileProcessor = {} as FileProcessor;
         const dataProcessor = new DataProcessor({ pgClient, formId: '', opts: {} as Opts }, fileProcessor);
 
-        jest
+        vi
           .spyOn(dataProcessor, 'createItemData')
           .mockResolvedValue({ success: true, id: '1' });
 
-        jest.spyOn(dataProcessor, 'getItemData')
+        vi.spyOn(dataProcessor, 'getItemData')
           .mockResolvedValue({ data: [{ bar: [{ id: 'a', value: 'baz' }] }] });
 
-        const handleDataSpy = jest.spyOn(dataProcessor, 'handleData');
+        const handleDataSpy = vi.spyOn(dataProcessor, 'handleData');
 
         await dataProcessor.handleData(item, formConfig, DbAction.CREATE);
 
@@ -1179,18 +1179,18 @@ describe('DataProcessor', () => {
         const fileProcessor = {} as FileProcessor;
         const dataProcessor = new DataProcessor({ pgClient, formId: '', opts: {} as Opts }, fileProcessor);
 
-        jest
+        vi
           .spyOn(dataProcessor, 'createItemData')
           .mockResolvedValue({ success: true, id: '1' });
 
-        jest
+        vi
           .spyOn(dataProcessor, 'updateItemData')
           .mockResolvedValue({ success: true, id: 'a' });
 
-        jest.spyOn(dataProcessor, 'getItemData')
+        vi.spyOn(dataProcessor, 'getItemData')
           .mockResolvedValue({ data: [{ bar: [{ id: 'a', value: 'faz' }] }] });
 
-        const handleDataSpy = jest.spyOn(dataProcessor, 'handleData');
+        const handleDataSpy = vi.spyOn(dataProcessor, 'handleData');
 
         await dataProcessor.handleData(item, formConfig, DbAction.CREATE);
 
@@ -1247,23 +1247,23 @@ describe('DataProcessor', () => {
           data: [{ id: '1' }]
         };
 
-        const fromMock = jest.fn();
+        const fromMock = vi.fn();
         pgClient.from = fromMock;
         const pgBuilder = new PostgrestQueryBuilder(new URL('http://example.com'), {});
         fromMock.mockReturnValue(pgBuilder);
-        const insertMock = jest.fn(() => pgClientMockResponse);
+        const insertMock = vi.fn(() => pgClientMockResponse);
         pgBuilder.insert = insertMock as any;
         const fileProcessor = {} as FileProcessor;
         const dataProcessor = new DataProcessor({ pgClient, formId: '', opts: {} as Opts }, fileProcessor);
 
-        jest
+        vi
           .spyOn(dataProcessor, 'createItemData')
           .mockResolvedValue({ success: true, id: '1' });
 
-        jest.spyOn(dataProcessor, 'getItemData')
+        vi.spyOn(dataProcessor, 'getItemData')
           .mockResolvedValue({ data: [{ bar: [] }] });
 
-        const handleDataSpy = jest.spyOn(dataProcessor, 'handleData');
+        const handleDataSpy = vi.spyOn(dataProcessor, 'handleData');
 
         await dataProcessor.handleData(item, formConfig, DbAction.CREATE);
 
@@ -1320,20 +1320,20 @@ describe('DataProcessor', () => {
           data: [{ id: '1' }]
         };
 
-        const fromMock = jest.fn();
+        const fromMock = vi.fn();
         pgClient.from = fromMock;
         const pgBuilder = new PostgrestQueryBuilder(new URL('http://example.com'), {});
         fromMock.mockReturnValue(pgBuilder);
-        const insertMock = jest.fn(() => pgClientMockResponse);
+        const insertMock = vi.fn(() => pgClientMockResponse);
         pgBuilder.insert = insertMock as any;
         const fileProcessor = {} as FileProcessor;
         const dataProcessor = new DataProcessor({ pgClient, formId: '', opts: {} as Opts }, fileProcessor);
 
-        jest
+        vi
           .spyOn(dataProcessor, 'createItemData')
           .mockResolvedValue({ success: true, id: '1' });
 
-        jest.spyOn(dataProcessor, 'getItemData')
+        vi.spyOn(dataProcessor, 'getItemData')
           .mockResolvedValue({ data: [{ bar: [] }] });
 
         await dataProcessor.handleData(item, formConfig, DbAction.CREATE);
@@ -1384,25 +1384,25 @@ describe('DataProcessor', () => {
         } as unknown as FormConfigInternal;
         const pgClient = new PostgrestClient('', undefined);
         const pgClientMockResponse = {
-          eq: jest.fn(() => ({
-            in: jest.fn(() => ({ status: 204 }))
+          eq: vi.fn(() => ({
+            in: vi.fn(() => ({ status: 204 }))
           }))
         };
 
-        const fromMock = jest.fn();
+        const fromMock = vi.fn();
         pgClient.from = fromMock;
         const pgBuilder = new PostgrestQueryBuilder(new URL('http://example.com'), {});
         fromMock.mockReturnValue(pgBuilder);
-        const deleteMock = jest.fn(() => pgClientMockResponse);
+        const deleteMock = vi.fn(() => pgClientMockResponse);
         pgBuilder.delete = deleteMock as any;
         const fileProcessor = {} as FileProcessor;
         const dataProcessor = new DataProcessor({ pgClient, formId: '', opts: {} as Opts }, fileProcessor);
 
-        jest
+        vi
           .spyOn(dataProcessor, 'createItemData')
           .mockResolvedValue({ success: true, id: '1' });
 
-        jest.spyOn(dataProcessor, 'getItemData')
+        vi.spyOn(dataProcessor, 'getItemData')
           .mockResolvedValue({ data: [{ bar: [{ id: 'a', value: 'baz' }] }] });
 
         await dataProcessor.handleData(item, formConfig, DbAction.CREATE);
@@ -1494,8 +1494,8 @@ describe('DataProcessor', () => {
 
   describe('createItemData with a failing file update', () => {
     it('logs the error of the update response', async () => {
-      const insert = jest.fn(() => ({ select: () => Promise.resolve({ status: 201, data: [{ id: '1' }] }) }));
-      const update = jest.fn(() => ({
+      const insert = vi.fn(() => ({ select: () => Promise.resolve({ status: 201, data: [{ id: '1' }] }) }));
+      const update = vi.fn(() => ({
         eq: () => Promise.resolve({
           status: 400,
           error: { code: 'PGRST204', message: 'update failed: max@example.org' }
@@ -1554,7 +1554,7 @@ describe('DataProcessor', () => {
         schema: () => ({ from: () => from })
       } as unknown as PostgrestClient<any, any, any>;
       const dataProcessor = new DataProcessor({ pgClient, formId: '', opts: {} as Opts }, {} as FileProcessor);
-      jest.spyOn(dataProcessor, 'createItemData').mockResolvedValue({ success: true, id: '1' });
+      vi.spyOn(dataProcessor, 'createItemData').mockResolvedValue({ success: true, id: '1' });
       return dataProcessor;
     };
 
@@ -1562,7 +1562,7 @@ describe('DataProcessor', () => {
       const dataProcessor = createDataProcessor({
         insert: () => Promise.resolve({ status: 409, error: { message: 'duplicate key' } })
       });
-      jest.spyOn(dataProcessor, 'getItemData').mockResolvedValue({ data: [{ bar: [] }] });
+      vi.spyOn(dataProcessor, 'getItemData').mockResolvedValue({ data: [{ bar: [] }] });
 
       const item = { name: 'foo', id: '1', bar: [{ value: 'baz' }] };
       await expect(dataProcessor.handleData(item, formConfig, DbAction.CREATE))
@@ -1579,7 +1579,7 @@ describe('DataProcessor', () => {
       const dataProcessor = createDataProcessor({
         delete: () => ({ eq: () => ({ in: () => Promise.resolve({ status: 500, error: { message: 'boom' } }) }) })
       });
-      jest.spyOn(dataProcessor, 'getItemData').mockResolvedValue({ data: [{ bar: [{ id: 'a', value: 'baz' }] }] });
+      vi.spyOn(dataProcessor, 'getItemData').mockResolvedValue({ data: [{ bar: [{ id: 'a', value: 'baz' }] }] });
 
       await expect(dataProcessor.handleData({ name: 'foo', id: '1', bar: [] }, formConfig, DbAction.CREATE))
         .rejects.toMatchObject({
@@ -1618,8 +1618,8 @@ describe('DataProcessor', () => {
       const query = createQueryStub({ status });
       const { pgClient, from, update } = createPgClientStub(query);
       const dataProcessor = new DataProcessor({ pgClient, formId: '', opts: {} as Opts }, {} as FileProcessor);
-      jest.spyOn(dataProcessor, 'updateItemData').mockResolvedValue({ id: '1', success: true });
-      jest.spyOn(dataProcessor, 'getItemData')
+      vi.spyOn(dataProcessor, 'updateItemData').mockResolvedValue({ id: '1', success: true });
+      vi.spyOn(dataProcessor, 'getItemData')
         .mockResolvedValue({ data: [{ bar: [{ id: 'a', value: 'baz' }] }] });
 
       const itemId = await dataProcessor.handleData({ id: '1', name: 'foo', bar: [] }, formConfig, DbAction.UPDATE);
@@ -1633,10 +1633,10 @@ describe('DataProcessor', () => {
     it('deletes the one-to-many items of a deleted item instead of unjoining them', async () => {
       const { pgClient, update } = createPgClientStub(createQueryStub({ status: 204 }));
       const dataProcessor = new DataProcessor({ pgClient, formId: '', opts: {} as Opts }, {} as FileProcessor);
-      jest.spyOn(dataProcessor, 'getItemData').mockImplementation(async (id) => (
+      vi.spyOn(dataProcessor, 'getItemData').mockImplementation(async (id) => (
         id === '1' ? { data: [{ bar: [{ id: 'a', value: 'baz' }] }] } : { data: [{}] }
       ));
-      const deleteSpy = jest.spyOn(dataProcessor, 'deleteItemData')
+      const deleteSpy = vi.spyOn(dataProcessor, 'deleteItemData')
         .mockImplementation(async (id) => ({ id, success: true }));
 
       const itemId = await dataProcessor.handleData({ id: '1' }, formConfig, DbAction.DELETE);

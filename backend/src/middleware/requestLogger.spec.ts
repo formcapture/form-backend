@@ -18,7 +18,7 @@ describe('requestLogger', () => {
     // replaced as a whole, assigning undefined to an env var would set the string "undefined"
     env = process.env;
     process.env = { ...env, LOG_LEVEL: 'debug' };
-    jest.spyOn(console, 'log').mockImplementation((line: string) => {
+    vi.spyOn(console, 'log').mockImplementation((line: string) => {
       lines.push(line);
     });
     clearLoggerCache();
@@ -26,7 +26,7 @@ describe('requestLogger', () => {
 
   afterEach(async () => {
     process.env = env;
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));
   });

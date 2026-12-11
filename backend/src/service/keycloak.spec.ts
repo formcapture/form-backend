@@ -6,9 +6,9 @@ import KeycloakService from './keycloak';
 
 const createResponseMock = () => {
   const res: Response = {} as Response;
-  res.json = jest.fn().mockReturnValue(res);
-  res.status = jest.fn().mockReturnValue(res);
-  res.sendStatus = jest.fn().mockReturnValue(res);
+  res.json = vi.fn().mockReturnValue(res);
+  res.status = vi.fn().mockReturnValue(res);
+  res.sendStatus = vi.fn().mockReturnValue(res);
   return res;
 };
 

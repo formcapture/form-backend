@@ -28,6 +28,8 @@
   "include": [
     "src/**/*",
     // types shared with the backend, imported as form-backend/src/types/*
-    "../backend/src/types/filter.ts"
+    "../backend/src/types/filter.ts",
+    "../backend/src/types/formConfigPublic.ts",
+    "../backend/src/types/views.ts"
   ]
 }

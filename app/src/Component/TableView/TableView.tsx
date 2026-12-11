@@ -15,6 +15,7 @@ import { InfiniteRowModelModule } from '@ag-grid-community/infinite-row-model';
 import { AG_GRID_LOCALE_DE, AG_GRID_LOCALE_EN } from '@ag-grid-community/locale';
 import { AgGridReact, CustomCellEditorProps } from '@ag-grid-community/react';
 
+import type { FilterType } from 'form-backend/src/types/filter';
 import Keycloak from 'keycloak-js';
 import _isNil from 'lodash/isNil';
 
@@ -45,11 +46,6 @@ import './TableView.css';
 
 ModuleRegistry.registerModules([InfiniteRowModelModule]);
 
-export interface FilterType {
-  filterOp: 'equals' | 'notEqual' | 'like' | 'greaterThan' | 'lessThan';
-  filterKey: string;
-  filterValue: string;
-}
 
 interface TableViewProps {
   data: FormConfiguration;

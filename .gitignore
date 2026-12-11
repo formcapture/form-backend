@@ -7,7 +7,7 @@ backend/dist
 .vite
 app/coverage
 backend/coverage
-backend/.env
+.env
 
 # IntelliJ IDEA
 .idea

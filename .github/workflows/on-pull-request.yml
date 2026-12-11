@@ -13,15 +13,8 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 26
-
-      - name: Cache Node.js modules 💾
-        uses: actions/cache@v6
-        with:
-          path: ~/app/.npm
-          key: ${{ runner.OS }}-node-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.OS }}-node-
-            ${{ runner.OS }}-
+          cache: npm
+          cache-dependency-path: app/package-lock.json
 
       - name: Install dependencies ⏬
         working-directory: ./app
@@ -44,15 +37,8 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 26
-
-      - name: Cache Node.js modules 💾
-        uses: actions/cache@v6
-        with:
-          path: ~/backend/.npm
-          key: ${{ runner.OS }}-node-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.OS }}-node-
-            ${{ runner.OS }}-
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
 
       - name: Install dependencies ⏬
         working-directory: ./backend
@@ -75,6 +61,8 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 26
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
 
       - name: Install dependencies ⏬
         working-directory: ./backend

@@ -5,17 +5,17 @@ RUN mkdir -p /form-backend/app /form-backend/backend
 WORKDIR /form-backend
 
 # .npmrc is needed for npm ci (legacy-peer-deps)
-COPY backend/package.json backend/package-lock.json backend/.npmrc backend/
-COPY app/package.json app/package-lock.json app/.npmrc app/
-RUN cd backend && npm ci
-RUN cd app && npm ci
+COPY package.json package-lock.json .npmrc ./
+COPY backend/package.json backend/
+COPY app/package.json app/
+RUN npm ci -w backend -w app
 
 COPY backend backend/
 COPY CHANGELOG.md .
-RUN cd backend && npm run build && npm run build-docs
+RUN npm run build -w backend && npm run build-docs -w backend
 
 COPY app app/
-RUN cd app && npm run build
+RUN npm run build -w app
 
 
 FROM node:26-alpine AS runner
@@ -39,10 +39,13 @@ COPY --from=builder --chown=node:node /form-backend/backend/public public/
 ARG APP_VERSION=development
 RUN printf '{"version":"%s"}\n' "$APP_VERSION" > public/app/version.json
 
-COPY --from=builder --chown=node:node /form-backend/backend/package.json /form-backend/backend/package-lock.json /form-backend/backend/.npmrc ./
+COPY --from=builder --chown=node:node /form-backend/package.json /form-backend/package-lock.json /form-backend/.npmrc ./
+COPY --from=builder --chown=node:node /form-backend/backend/package.json backend/
 COPY --from=builder --chown=node:node /form-backend/backend/dist dist/
 
-RUN npm ci --omit=dev
+# dist/ resolves its packages from /form-backend/node_modules, so none may be nested in backend/node_modules
+RUN npm ci --omit=dev -w backend \
+    && if [ -d backend/node_modules ]; then echo "nested backend dependencies: $(ls backend/node_modules)" >&2; exit 1; fi
 
 ENV NODE_ENV=production
 

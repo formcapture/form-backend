@@ -1,10 +1,8 @@
 version: 2
 updates:
   - package-ecosystem: "npm"
-    directories:
-      - "/"
-      - "/app"
-      - "/backend"
+    # npm workspaces: one lockfile in the root covers app and backend
+    directory: "/"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -26,7 +24,7 @@ updates:
         patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
       ag-grid:
         patterns: ["@ag-grid-community/*"]
-      # everything else: one PR per directory for minor/patch
+      # everything else: one PR for minor/patch
       minor-and-patch:
         update-types: ["minor", "patch"]
     ignore:

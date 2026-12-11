@@ -9,8 +9,8 @@ Expects a running instance of postgrest and keycloak.
 Run the form backend as follows:
 
 ```bash
+npm ci                # in the repository root, installs app and backend
 cd backend
-npm ci
 npm run dev
 ```
 

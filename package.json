@@ -1,6 +1,16 @@
 {
   "name": "form-backend",
   "version": "0.0.0-semantically-released",
+  "private": true,
+  "workspaces": [
+    "app",
+    "backend"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "check": "npm run check --workspaces",
+    "test": "npm run test --workspaces"
+  },
   "description": "An Express backend for serving dynamic forms based on custom configurations via a webapp, integrating with PostgREST for data access.",
   "repository": {
     "type": "git",

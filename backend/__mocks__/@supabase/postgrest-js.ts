@@ -5,8 +5,8 @@ export class PostgrestFilterBuilder {
 }
 
 export class PostgrestQueryBuilder {
-  select = jest.fn();
-  update = jest.fn(() => new PostgrestFilterBuilder());
+  select = vi.fn();
+  update = vi.fn(() => new PostgrestFilterBuilder());
 }
 
 export class PostgrestClient {
@@ -14,9 +14,9 @@ export class PostgrestClient {
   // Add needed postgrestClient mocks
   // and other functions here.
 
-  select = jest.fn();
+  select = vi.fn();
 
-  from = jest.fn();
+  from = vi.fn();
 
   schema() {
     return this;

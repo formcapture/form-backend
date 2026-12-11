@@ -34,7 +34,7 @@ The integration tests in `integration/` run the real backend against a real Post
 removes them afterwards. Keycloak is not started: the tests sign user tokens with their own RS256 key
 and a small stub hands out the PostgREST tokens (see `integration/helpers`).
 
-- Show the backend logs of a single suite (with several suites Jest does not show them):
+- Show the backend logs, here of a single suite:
   `LOG_LEVEL=debug npm run test:integration -- --silent=false integration/crud.int.spec.ts`
 - Keep the containers after the run for inspection: `INTEGRATION_KEEP_STACK=1 npm run test:integration`,
   remove them with `docker compose -p fb-integration down -v`

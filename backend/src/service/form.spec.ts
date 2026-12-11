@@ -8,27 +8,27 @@ import { Opts } from '../types/opts';
 
 import FormService from './form';
 
-const mockLogger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
-jest.mock('../logger', () => ({
-  ...jest.requireActual('../logger'),
+const mockLogger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+vi.mock('../logger', async () => ({
+  ...(await vi.importActual<typeof import('../logger')>('../logger')),
   setupLogger: () => mockLogger
 }));
 
-const getPostgrestJwtMock = jest.fn();
-jest.mock('../keycloak/keycloak', () => {
+const getPostgrestJwtMock = vi.fn();
+vi.mock('../keycloak/keycloak', () => {
   return {
     getPostgrestJwt: () => getPostgrestJwtMock()
   };
 });
 
-const getTableFormMock = jest.fn();
-const getEmptyItemFormMock = jest.fn();
-const getItemFormMock = jest.fn();
-const createFormItemMock = jest.fn();
-const deleteFormItemMock = jest.fn();
-const updateFormItemMock = jest.fn();
+const getTableFormMock = vi.fn();
+const getEmptyItemFormMock = vi.fn();
+const getItemFormMock = vi.fn();
+const createFormItemMock = vi.fn();
+const deleteFormItemMock = vi.fn();
+const updateFormItemMock = vi.fn();
 
-const createFormProcessorMock = jest.fn(() => {
+const createFormProcessorMock = vi.fn<(...args: any[]) => any>(() => {
   return {
     getTableForm: getTableFormMock,
     getEmptyItemForm: getEmptyItemFormMock,
@@ -39,7 +39,7 @@ const createFormProcessorMock = jest.fn(() => {
   };
 });
 
-jest.mock('../processor/form', () => {
+vi.mock('../processor/form', () => {
   return {
     FormProcessor: {
       createFormProcessor: (...args: any[]) => createFormProcessorMock.apply(null, args)
@@ -47,24 +47,27 @@ jest.mock('../processor/form', () => {
   };
 });
 
-const fileExistsMock = jest.fn();
-const getFilePathMock = jest.fn();
+const fileExistsMock = vi.fn();
+const getFilePathMock = vi.fn();
 
-jest.mock('../processor/file', () => {
+vi.mock('../processor/file', () => {
   return {
-    FileProcessor: jest.fn(() => ({
-      fileExists: (fileIdentifier: string) => fileExistsMock(fileIdentifier),
-      getFilePath: (...args: any[]) => getFilePathMock(...args)
-    }))
+    // a constructor: vitest only calls function implementations with new
+    FileProcessor: vi.fn(function () {
+      return {
+        fileExists: (fileIdentifier: string) => fileExistsMock(fileIdentifier),
+        getFilePath: (...args: any[]) => getFilePathMock(...args)
+      };
+    })
   };
 });
 
-const sendFileMock = jest.fn();
+const sendFileMock = vi.fn();
 const createResponseMock = () => {
   const res: Response = {} as Response;
-  res.json = jest.fn().mockReturnValue(res);
-  res.status = jest.fn().mockReturnValue(res);
-  res.sendStatus = jest.fn().mockReturnValue(res);
+  res.json = vi.fn().mockReturnValue(res);
+  res.status = vi.fn().mockReturnValue(res);
+  res.sendStatus = vi.fn().mockReturnValue(res);
   res.sendFile = sendFileMock;
   return res;
 };
@@ -72,7 +75,7 @@ const createResponseMock = () => {
 describe('FormService', () => {
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('can be created', () => {
@@ -104,7 +107,7 @@ describe('FormService', () => {
         userRoles: []
       } as unknown as FormConfigRequest;
       const res = createResponseMock();
-      const next = jest.fn();
+      const next = vi.fn();
       const formService = new FormService(opts);
 
       getPostgrestJwtMock.mockResolvedValue('baz');
@@ -127,7 +130,7 @@ describe('FormService', () => {
       } as FormConfigRequest;
       getPostgrestJwtMock.mockResolvedValue(undefined);
       const res = createResponseMock();
-      const next = jest.fn();
+      const next = vi.fn();
       const formService = new FormService(opts);
 
       await formService.getForm(req, res, next);
@@ -149,7 +152,7 @@ describe('FormService', () => {
         userRoles: []
       } as unknown as FormConfigRequest;
       const res = createResponseMock();
-      const next = jest.fn();
+      const next = vi.fn();
       const formService = new FormService(opts);
       getPostgrestJwtMock.mockResolvedValue('baz');
 
@@ -172,7 +175,7 @@ describe('FormService', () => {
         userRoles: []
       } as unknown as FormConfigRequest;
       const res = createResponseMock();
-      const next = jest.fn();
+      const next = vi.fn();
       const formService = new FormService(opts);
       getPostgrestJwtMock.mockResolvedValue('baz');
 
@@ -197,7 +200,7 @@ describe('FormService', () => {
         userRoles: []
       } as unknown as FormConfigRequest;
       const res = createResponseMock();
-      const next = jest.fn();
+      const next = vi.fn();
       const formService = new FormService(opts);
       getPostgrestJwtMock.mockResolvedValue('baz');
 
@@ -222,7 +225,7 @@ describe('FormService', () => {
         userRoles: []
       } as unknown as FormConfigRequest;
       const res = createResponseMock();
-      const next = jest.fn();
+      const next = vi.fn();
       const formService = new FormService({FORM_CONFIGS_DIR: 'foo'} as Opts);
 
       await formService.getForm(req, res, next);
@@ -250,7 +253,7 @@ describe('FormService', () => {
         formConfig: mockedFormConfig
       } as FormConfigRequest;
       const res = createResponseMock();
-      const next = jest.fn();
+      const next = vi.fn();
       const formService = new FormService(opts);
 
       getPostgrestJwtMock.mockResolvedValue('baz');
@@ -273,7 +276,7 @@ describe('FormService', () => {
       } as FormConfigRequest;
       getPostgrestJwtMock.mockResolvedValue(undefined);
       const res = createResponseMock();
-      const next = jest.fn();
+      const next = vi.fn();
       const formService = new FormService(opts);
 
       await formService.getEmptyForm(req, res, next);
@@ -302,7 +305,7 @@ describe('FormService', () => {
         userRoles: []
       } as unknown as FormConfigRequest;
       const res = createResponseMock();
-      const next = jest.fn();
+      const next = vi.fn();
       const formService = new FormService(opts);
 
       getPostgrestJwtMock.mockResolvedValue('baz');
@@ -324,7 +327,7 @@ describe('FormService', () => {
         formConfig: {}
       } as FormConfigRequest;
       const res = createResponseMock();
-      const next = jest.fn();
+      const next = vi.fn();
       const formService = new FormService(opts);
 
       await formService.getFormItem(req, res, next);
@@ -343,7 +346,7 @@ describe('FormService', () => {
       } as unknown as FormConfigRequest;
       getPostgrestJwtMock.mockResolvedValue(undefined);
       const res = createResponseMock();
-      const next = jest.fn();
+      const next = vi.fn();
       const formService = new FormService(opts);
 
       await formService.getFormItem(req, res, next);
@@ -368,7 +371,7 @@ describe('FormService', () => {
         userRoles: []
       } as unknown as FormConfigRequest;
       const res = createResponseMock();
-      const next = jest.fn();
+      const next = vi.fn();
       const formService = new FormService(opts);
 
       getPostgrestJwtMock.mockResolvedValue('baz');
@@ -391,7 +394,7 @@ describe('FormService', () => {
       } as unknown as FormConfigRequest;
       getPostgrestJwtMock.mockResolvedValue(undefined);
       const res = createResponseMock();
-      const next = jest.fn();
+      const next = vi.fn();
       const formService = new FormService(opts);
 
       await formService.createFormItem(req, res, next);
@@ -416,7 +419,7 @@ describe('FormService', () => {
         formConfig: {}
       } as unknown as FormConfigRequest;
       const res = createResponseMock();
-      const next = jest.fn();
+      const next = vi.fn();
       const formService = new FormService(opts);
 
       getPostgrestJwtMock.mockResolvedValue('baz');
@@ -436,7 +439,7 @@ describe('FormService', () => {
         formConfig: {}
       } as FormConfigRequest;
       const res = createResponseMock();
-      const next = jest.fn();
+      const next = vi.fn();
       const formService = new FormService(opts);
 
       await formService.updateFormItem(req, res, next);
@@ -455,7 +458,7 @@ describe('FormService', () => {
       } as unknown as FormConfigRequest;
       getPostgrestJwtMock.mockResolvedValue(undefined);
       const res = createResponseMock();
-      const next = jest.fn();
+      const next = vi.fn();
       const formService = new FormService(opts);
 
       await formService.updateFormItem(req, res, next);
@@ -483,7 +486,7 @@ describe('FormService', () => {
         userRoles: []
       } as unknown as FormConfigRequest;
       const res = createResponseMock();
-      const next = jest.fn();
+      const next = vi.fn();
       const formService = new FormService(opts);
       const deleteFormItemResponse = {
         success: true,
@@ -509,7 +512,7 @@ describe('FormService', () => {
         formConfig: {}
       } as FormConfigRequest;
       const res = createResponseMock();
-      const next = jest.fn();
+      const next = vi.fn();
       const formService = new FormService(opts);
 
       await formService.deleteFormItem(req, res, next);
@@ -528,7 +531,7 @@ describe('FormService', () => {
       } as unknown as FormConfigRequest;
       getPostgrestJwtMock.mockResolvedValue(undefined);
       const res = createResponseMock();
-      const next = jest.fn();
+      const next = vi.fn();
       const formService = new FormService(opts);
 
       await formService.deleteFormItem(req, res, next);
@@ -555,7 +558,7 @@ describe('FormService', () => {
 
       const res = createResponseMock();
       const formService = new FormService(opts);
-      await formService.getFile(req, res, jest.fn());
+      await formService.getFile(req, res, vi.fn());
 
       expect(fileExistsMock).toHaveBeenCalledWith('directory/file_1.png');
       expect(getFilePathMock).toHaveBeenCalledWith('directory/file_1.png');
@@ -576,7 +579,7 @@ describe('FormService', () => {
 
       fileExistsMock.mockResolvedValue(false);
 
-      const next = jest.fn();
+      const next = vi.fn();
       const formService = new FormService(opts);
       await formService.getFile(req, {} as Response, next);
 
@@ -600,7 +603,7 @@ describe('FormService', () => {
       [{ filterKey: 'foo' }, FormBackendErrorCode.INVALID_FILTER]
     ])('getForm rejects query %p', async (query, errorCode) => {
       const req = { params: { formId: 'foo' }, query } as unknown as FormConfigRequest;
-      const next = jest.fn();
+      const next = vi.fn();
 
       await new FormService(opts).getForm(req, createResponseMock(), next);
 
@@ -610,7 +613,7 @@ describe('FormService', () => {
 
     it.each([...handlers, 'getFile' as const])('%s rejects a missing formId', async (handler) => {
       const req = { params: {}, query: {} } as unknown as FormConfigRequest;
-      const next = jest.fn();
+      const next = vi.fn();
 
       await new FormService(opts)[handler](req, createResponseMock(), next);
 
@@ -622,7 +625,7 @@ describe('FormService', () => {
 
     it.each(['getEmptyForm', 'createFormItem'] as const)('%s checks the postgrest token', async (handler) => {
       const req = { params: { formId: 'foo' }, query: {} } as unknown as FormConfigRequest;
-      const next = jest.fn();
+      const next = vi.fn();
       getPostgrestJwtMock.mockResolvedValue(undefined);
 
       await new FormService(opts)[handler](req, createResponseMock(), next);
@@ -637,7 +640,7 @@ describe('FormService', () => {
       ])
     )('%s passes %p to next', async (handler, err) => {
       const req = { params: { formId: 'foo', itemId: '1' }, query: {} } as unknown as FormConfigRequest;
-      const next = jest.fn();
+      const next = vi.fn();
       getPostgrestJwtMock.mockRejectedValue(err);
 
       await new FormService(opts)[handler as typeof handlers[number]](req, createResponseMock(), next);
@@ -649,7 +652,7 @@ describe('FormService', () => {
 
     it('getFile rejects a missing file identifier', async () => {
       const req = { params: { formId: 'foo' } } as unknown as FormConfigRequest;
-      const next = jest.fn();
+      const next = vi.fn();
 
       await new FormService(opts).getFile(req, createResponseMock(), next);
 
@@ -664,7 +667,7 @@ describe('FormService', () => {
       const req = { params: { formId: 'foo', 0: 'directory/file_1.png' } } as unknown as FormConfigRequest;
       fileExistsMock.mockResolvedValue(true);
 
-      await new FormService(opts).getFile(req, createResponseMock(), jest.fn());
+      await new FormService(opts).getFile(req, createResponseMock(), vi.fn());
 
       expect(fileExistsMock).toHaveBeenCalledWith('directory/file_1.png');
     });
@@ -674,7 +677,7 @@ describe('FormService', () => {
       new Error('foo')
     ])('getFile passes %p to next', async (err) => {
       const req = { params: { formId: 'foo', fileIdentifier: 'file_1.png' } } as unknown as FormConfigRequest;
-      const next = jest.fn();
+      const next = vi.fn();
       fileExistsMock.mockRejectedValue(err);
 
       await new FormService(opts).getFile(req, createResponseMock(), next);

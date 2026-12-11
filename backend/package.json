@@ -33,9 +33,9 @@
     "lint:fix": "eslint -c eslint.config.mjs src/** integration --fix",
     "start": "node dist/index.js",
     "pretest": "npm run clean",
-    "test": "jest --coverage",
-    "test:integration": "jest -c jest.integration.config.ts",
-    "test:watch": "jest --watch --config=jest.config.watch.ts",
+    "test": "vitest run --coverage",
+    "test:integration": "vitest run -c vitest.integration.config.ts",
+    "test:watch": "vitest",
     "typecheck": "tsc"
   },
   "dependencies": {
@@ -50,12 +50,10 @@
     "winston": "^3.19.0"
   },
   "devDependencies": {
-    "@casualbot/jest-sonar-reporter": "^2.7.1",
     "@eslint/js": "^10.0.1",
     "@stylistic/eslint-plugin": "^6.0.1",
     "@terrestris/eslint-config-typescript": "^10.0.0",
     "@types/express": "^5.0.6",
-    "@types/jest": "^30.0.0",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/lodash": "^4.17.28",
     "@types/lodash.merge": "^4.6.9",
@@ -63,32 +61,22 @@
     "@types/node": "^26.6.11",
     "@typescript-eslint/eslint-plugin": "^8.74.0",
     "@typescript-eslint/parser": "^8.74.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.16.0",
     "eslint-plugin-import-x": "^4.18.1",
     "globals": "^17.15.0",
-    "jest": "^30.5.2",
     "nodemon": "^3.1.14",
     "rimraf": "^6.1.4",
-    "ts-jest": "^29.4.15",
     "ts-node": "^10.9.2",
     "typedoc": "^0.28.20",
     "typedoc-plugin-missing-exports": "^4.1.4",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.74.0"
+    "typescript-eslint": "^8.74.0",
+    "vitest": "5.1.2",
+    "vitest-sonar-reporter": "^3.0.0"
   },
   "engines": {
     "node": ">=24",
     "npm": ">=10"
-  },
-  "@casualbot/jest-sonar-reporter": {
-    "suiteName": "jest tests",
-    "outputDirectory": "coverage",
-    "outputName": "jest-report.xml",
-    "uniqueOutputName": "false",
-    "classNameTemplate": "{classname}-{title}",
-    "titleTemplate": "{classname}-{title}",
-    "ancestorSeparator": " › ",
-    "usePathForSuiteName": "true",
-    "relativePaths": "true"
   }
 }

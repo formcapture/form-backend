@@ -106,11 +106,10 @@
     "skipLibCheck": true                                 /* Skip type checking all .d.ts files. */
   },
   "exclude": [
-    "jest.config.ts",
-    "jest.config.watch.ts",
+    "vitest.config.ts",
     "__mocks__",
     "src/**/*.spec.ts",
     "integration",
-    "jest.integration.config.ts",
+    "vitest.integration.config.ts",
   ]
 }

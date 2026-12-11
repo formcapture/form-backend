@@ -28,7 +28,7 @@ updates:
       minor-and-patch:
         update-types: ["minor", "patch"]
     ignore:
-      # TS 7 blocked by typescript-eslint (<6.1), typedoc (<=6.0), ts-jest (<7)
+      # TS 7 blocked by typescript-eslint (<6.1), typedoc (<=6.0)
       - dependency-name: "typescript"
         versions: [">=7"]
       # needs Node >=26.13; cycjimmy/semantic-release-action@v8 runs on node24

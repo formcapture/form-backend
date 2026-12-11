@@ -8,16 +8,16 @@ import DataProcessor from './data';
 import FormProcessor from './form';
 import FormConfigProcessor from './formConfig';
 
-jest.mock('@supabase/postgrest-js', () => ({
-  PostgrestClient: jest.fn()
+vi.mock('@supabase/postgrest-js', () => ({
+  PostgrestClient: vi.fn()
 }));
 
-FormConfigProcessor.createFormConfigProcessor = jest.fn();
+FormConfigProcessor.createFormConfigProcessor = vi.fn();
 
 describe('FormProcessor', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
-    jest.resetModules();
+    vi.clearAllMocks();
+    vi.resetModules();
   });
 
   const userRoles: string[] = [];
@@ -81,14 +81,14 @@ describe('FormProcessor', () => {
 
     const createProcessor = (config: FormConfig | undefined) => {
       const configProcessor = {
-        getFormConfig: jest.fn(() => config),
-        postProcessTableConfig: jest.fn(() => 'tableConfig'),
-        postProcessItemConfig: jest.fn(() => 'itemConfig')
+        getFormConfig: vi.fn(() => config),
+        postProcessTableConfig: vi.fn(() => 'tableConfig'),
+        postProcessItemConfig: vi.fn(() => 'itemConfig')
       };
       const dataProcessor = {
-        getFormData: jest.fn(async () => 'formData'),
-        getItemData: jest.fn(async () => 'itemData'),
-        handleData: jest.fn(async () => 42)
+        getFormData: vi.fn(async () => 'formData'),
+        getItemData: vi.fn(async () => 'itemData'),
+        handleData: vi.fn(async () => 42)
       };
       const formProcessor = new FormProcessor(
         configProcessor as unknown as FormConfigProcessor,
